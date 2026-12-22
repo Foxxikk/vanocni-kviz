@@ -15,9 +15,23 @@ function connect(): Sql {
   return g.__sql;
 }
 
+/** Zvedněte při každé změně tabulek níže. */
+const SCHEMA = 2;
+
+async function schemaReady(sql: Sql | Tx): Promise<boolean> {
+  const [t] = await sql`select to_regclass('kviz_schema') is not null as ok`;
+  if (!t.ok) return false;
+  const [v] = await sql`select max(version)::int as v from kviz_schema`;
+  return (v?.v ?? 0) >= SCHEMA;
+}
+
 async function migrate(sql: Sql) {
+  // ALTER i CREATE INDEX zamykají tabulku, i když nemají co dělat. Nová instance uprostřed hry
+  // by tím mohla shodit rozepsaný zápis týmu, proto se nejdřív jen čte.
+  if (await schemaReady(sql)) return;
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(20261224)`;
+    if (await schemaReady(tx)) return;
     await tx`create table if not exists games (
       code text primary key, title text not null, key_hash text not null, version int not null default 1,
       rounds_rev int not null default 1, rounds jsonb not null, state jsonb not null, created_at timestamptz not null default now())`;
@@ -37,6 +51,8 @@ async function migrate(sql: Sql) {
     await tx`create table if not exists media (
       id text primary key, code text not null references games(code) on delete cascade, mime text not null, data bytea not null,
       created_at timestamptz not null default now())`;
+    await tx`create table if not exists kviz_schema (version int primary key)`;
+    await tx`insert into kviz_schema values (${SCHEMA}) on conflict do nothing`;
   });
 }
 
@@ -101,13 +117,18 @@ export type Tx = postgres.TransactionSql;
 /** Zápis se zámkem na řádku hry. Vrací hodnotu z fn, verze se zvedne vždy, když fn nevyhodí chybu. */
 export async function mutate<T>(code: string, fn: (tx: Tx, game: GameData) => Promise<T>): Promise<T> {
   const sql = await db();
-  const out = await sql.begin(async (tx) => {
+  const attempt = () => sql.begin(async (tx) => {
     await tx`select 1 from games where code = ${code} for update`;
     const game = await fetchGame(tx as unknown as Sql, code);
     if (!game) throw new HttpError(404, "Tahle hra neexistuje.");
     const r = await fn(tx, game);
     await tx`update games set version = version + 1 where code = ${code}`;
     return r;
+  });
+  // vzájemné zablokování databáze vyřeší zrušením jednoho z nich, ten stačí zopakovat
+  const out = await attempt().catch((e) => {
+    if (e?.code === "40P01" || e?.code === "40001") return attempt();
+    throw e;
   });
   versions.delete(code);
   return out as T;
