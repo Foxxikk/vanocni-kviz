@@ -1,0 +1,163 @@
+export type QType = "choice" | "bool" | "text" | "closest";
+
+export interface Question {
+  id: string;
+  type: QType;
+  text: string;
+  options?: string[];
+  /** choice: přesný text správné možnosti, bool: "ano" | "ne", closest: číslo */
+  answer: string;
+  /** další uznávané odpovědi (jen text) */
+  accept?: string[];
+  /** zajímavost, kterou moderátor přečte po odhalení */
+  note?: string;
+  emoji?: string;
+  image?: string;
+  /** id zabudované melodie, nebo "media:<id>" pro nahraný zvuk */
+  audio?: string;
+  unit?: string;
+}
+
+export interface Round {
+  id: string;
+  title: string;
+  intro: string;
+  /** orientační čas na otázku v sekundách, 0 = bez časomíry */
+  seconds: number;
+  enabled: boolean;
+  tiebreak?: boolean;
+  questions: Question[];
+}
+
+export type Phase = "lobby" | "intro" | "question" | "lastcall" | "marking" | "reveal" | "board" | "final";
+
+export interface GameState {
+  phase: Phase;
+  /** id kola */
+  r: string | null;
+  /** pořadí otázky, ve finále pořadí odhalení */
+  q: number;
+  seq: number;
+  deadline: number | null;
+  play: number;
+  /** kola započítaná do průběžného pořadí */
+  done: string[];
+  /** kola, ve kterých už padla správná odpověď, dál se v nich nedá odpovídat */
+  revealed: string[];
+}
+
+export interface TeamRow {
+  id: string;
+  name: string;
+  emoji: string;
+  color: number;
+  secret: string;
+  joker: string | null;
+  bonus: number;
+  members: string[];
+}
+
+export interface AnswerRow {
+  team_id: string;
+  qid: string;
+  value: string;
+  by_name: string;
+  override: boolean | null;
+}
+
+export interface GameData {
+  code: string;
+  title: string;
+  key_hash: string;
+  version: number;
+  rounds_rev: number;
+  rounds: Round[];
+  state: GameState;
+  teams: TeamRow[];
+  answers: AnswerRow[];
+}
+
+export interface PublicQuestion {
+  id: string;
+  type: QType;
+  text: string;
+  options?: string[];
+  emoji?: string;
+  image?: string;
+  audio?: string;
+  unit?: string;
+}
+
+export interface TeamCard {
+  id: string;
+  name: string;
+  emoji: string;
+  color: number;
+  members: string[];
+}
+
+export interface BoardRow {
+  teamId: string;
+  total: number;
+  before: number;
+  gained: number;
+  joker: boolean;
+  rank: number;
+}
+
+export interface Reveal {
+  answer: string;
+  note?: string;
+  results: { teamId: string; value: string; points: number }[];
+}
+
+export interface BaseView {
+  v: number;
+  now: number;
+  code: string;
+  title: string;
+  phase: Phase;
+  seq: number;
+  q: number;
+  deadline: number | null;
+  play: number;
+  roundNo: number;
+  roundCount: number;
+  round: { id: string; title: string; intro: string; count: number; tiebreak: boolean } | null;
+  teams: TeamCard[];
+  board: BoardRow[];
+}
+
+export interface ScreenView extends BaseView {
+  question: PublicQuestion | null;
+  answered: string[];
+  jokers: string[];
+  list: PublicQuestion[];
+  reveal: Reveal | null;
+  /** pořadí, která už jsou ve finále odhalená */
+  shownRanks: number[];
+}
+
+export interface TeamView extends BaseView {
+  me: TeamCard & { joker: string | null };
+  open: boolean;
+  questions: (PublicQuestion & {
+    value: string;
+    by: string;
+    result: { answer: string; points: number } | null;
+  })[];
+  revealIndex: number | null;
+  finalShown: boolean;
+}
+
+export interface HostView extends ScreenView {
+  rounds: Round[];
+  roundsRev: number;
+  hostTeams: (TeamCard & { bonus: number; joker: string | null })[];
+  marks: Record<string, { teamId: string; value: string; by: string; auto: boolean; ok: boolean; points: number; override: boolean | null }[]>;
+  problems: string[];
+  hasNext: boolean;
+  hasPrev: boolean;
+  tie: boolean;
+  steps: { label: string } | null;
+}

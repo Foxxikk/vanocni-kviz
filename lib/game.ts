@@ -1,0 +1,300 @@
+import { parseNumber, textMatches } from "./judge";
+import type {
+  BaseView, BoardRow, GameData, GameState, HostView, Phase, PublicQuestion, Question, Reveal, Round, ScreenView, TeamRow, TeamView,
+} from "./types";
+
+export const LASTCALL_SECONDS = 60;
+const GRACE_MS = 2500;
+export const MAX_TEAMS = 12;
+
+export const freshState = (): GameState => ({
+  phase: "lobby", r: null, q: 0, seq: 1, deadline: null, play: 0, done: [], revealed: [],
+});
+
+export const mainRounds = (rounds: Round[]) => rounds.filter((r) => r.enabled && !r.tiebreak && r.questions.length > 0);
+export const tieRound = (rounds: Round[]) => rounds.find((r) => r.tiebreak && r.enabled && r.questions.length > 0) ?? null;
+
+type Step = { phase: Phase; r: string | null; q: number };
+
+/** Po posledním kole se pořadí neukazuje, aby zbylo napětí na vyhlášení. */
+function roundSteps(r: Round, last: boolean): Step[] {
+  const s: Step[] = r.tiebreak ? [] : [{ phase: "intro", r: r.id, q: 0 }];
+  r.questions.forEach((_, q) => s.push({ phase: "question", r: r.id, q }));
+  if (!r.tiebreak) s.push({ phase: "lastcall", r: r.id, q: 0 });
+  s.push({ phase: "marking", r: r.id, q: 0 });
+  r.questions.forEach((_, q) => s.push({ phase: "reveal", r: r.id, q }));
+  if (!r.tiebreak && !last) s.push({ phase: "board", r: r.id, q: 0 });
+  return s;
+}
+
+function steps(g: GameData): Step[] {
+  const main = mainRounds(g.rounds);
+  const tie = tieRound(g.rounds);
+  const inTie = tie && (g.state.r === tie.id || g.state.done.includes(tie.id));
+  const finals = finalRanks(g).length;
+  return [
+    { phase: "lobby", r: null, q: 0 },
+    ...main.flatMap((r, i) => roundSteps(r, i === main.length - 1)),
+    ...(inTie ? roundSteps(tie, true) : []),
+    ...Array.from({ length: finals + 1 }, (_, q): Step => ({ phase: "final", r: null, q })),
+  ];
+}
+
+function indexOf(list: Step[], s: GameState) {
+  return list.findIndex((x) => x.phase === s.phase && x.r === s.r && x.q === s.q);
+}
+
+function enter(g: GameData, step: Step): GameState {
+  const s = g.state;
+  const next: GameState = { ...s, ...step, seq: s.seq + 1, deadline: null, play: 0, done: [...s.done], revealed: [...s.revealed] };
+  const round = g.rounds.find((r) => r.id === step.r);
+  if (step.phase === "question" && round && round.seconds > 0) next.deadline = Date.now() + round.seconds * 1000;
+  if (step.phase === "lastcall") next.deadline = Date.now() + LASTCALL_SECONDS * 1000;
+  if (step.phase === "reveal" && step.r && !next.revealed.includes(step.r)) next.revealed.push(step.r);
+  if (step.r && (step.phase === "board" || (round?.tiebreak && step.phase === "reveal")) && !next.done.includes(step.r)) next.done.push(step.r);
+  if (step.phase === "final") for (const r of mainRounds(g.rounds)) if (!next.done.includes(r.id)) next.done.push(r.id);
+  return next;
+}
+
+export function goNext(g: GameData): GameState | null {
+  const list = steps(g);
+  const i = indexOf(list, g.state);
+  if (i < 0) return enter(g, { phase: "lobby", r: null, q: 0 });
+  return list[i + 1] ? enter(g, list[i + 1]) : null;
+}
+
+export function goPrev(g: GameData): GameState | null {
+  const list = steps(g);
+  const i = indexOf(list, g.state);
+  return i > 0 ? enter(g, list[i - 1]) : null;
+}
+
+export function goTiebreak(g: GameData): GameState | null {
+  const tie = tieRound(g.rounds);
+  if (!tie || g.state.phase !== "final" || g.state.q !== 0 || g.state.done.includes(tie.id)) return null;
+  return enter(g, { phase: "question", r: tie.id, q: 0 });
+}
+
+/** Které otázky teď tým smí vyplňovat. */
+export function openQuestions(g: GameData): Question[] {
+  const { phase, r, q, revealed, deadline } = g.state;
+  const round = g.rounds.find((x) => x.id === r);
+  if (!round || revealed.includes(round.id)) return [];
+  if (phase === "question") return round.questions.slice(0, q + 1);
+  if (phase === "lastcall") return deadline && Date.now() > deadline + GRACE_MS ? [] : round.questions;
+  return [];
+}
+
+export function autoCorrect(q: Question, value: string): boolean {
+  if (!value.trim()) return false;
+  if (q.type === "text") return textMatches(value, [q.answer, ...(q.accept ?? [])]);
+  return value === q.answer;
+}
+
+/** Body za jednu otázku: 1 za správnou, u odhadů 3–2–1 podle blízkosti (shodné vzdálenosti berou stejně). */
+export function scoreQuestion(g: GameData, q: Question) {
+  const rows = g.answers.filter((a) => a.qid === q.id && a.value.trim());
+  const out = new Map<string, { value: string; by: string; auto: boolean; ok: boolean; points: number; override: boolean | null }>();
+  if (q.type === "closest") {
+    const target = parseNumber(q.answer);
+    const list = rows
+      .map((a) => ({ a, n: parseNumber(a.value) }))
+      .map(({ a, n }) => ({ a, d: n === null || target === null || a.override === false ? Infinity : Math.abs(n - target) }));
+    for (const { a, d } of list) {
+      const better = new Set(list.filter((x) => x.d < d).map((x) => x.a.team_id)).size;
+      const points = d === Infinity ? 0 : Math.max(0, 3 - better);
+      out.set(a.team_id, { value: a.value, by: a.by_name, auto: points > 0, ok: points > 0, points, override: a.override });
+    }
+    return out;
+  }
+  for (const a of rows) {
+    const auto = autoCorrect(q, a.value);
+    const ok = a.override ?? auto;
+    out.set(a.team_id, { value: a.value, by: a.by_name, auto, ok, points: ok ? 1 : 0, override: a.override });
+  }
+  return out;
+}
+
+function roundPoints(g: GameData, round: Round) {
+  const sum = new Map<string, number>();
+  for (const q of round.questions) for (const [t, r] of scoreQuestion(g, q)) sum.set(t, (sum.get(t) ?? 0) + r.points);
+  return sum;
+}
+
+export function computeBoard(g: GameData): BoardRow[] {
+  const done = g.rounds.filter((r) => g.state.done.includes(r.id) && !r.tiebreak);
+  const last = g.state.phase === "board" ? g.state.r : null;
+  const tie = tieRound(g.rounds);
+  const tieQ = tie && g.state.done.includes(tie.id) ? tie.questions[0] : null;
+  const target = tieQ ? parseNumber(tieQ.answer) : null;
+  const dist = (t: TeamRow) => {
+    if (!tieQ || target === null) return 0;
+    const n = parseNumber(g.answers.find((a) => a.team_id === t.id && a.qid === tieQ.id)?.value ?? "");
+    return n === null ? Number.MAX_VALUE : Math.abs(n - target);
+  };
+  const perRound = done.map((r) => ({ r, pts: roundPoints(g, r) }));
+  const rows = g.teams.map((t) => {
+    let total = t.bonus;
+    let gained = 0;
+    for (const { r, pts } of perRound) {
+      const p = (pts.get(t.id) ?? 0) * (t.joker === r.id ? 2 : 1);
+      total += p;
+      if (r.id === last) gained = p;
+    }
+    return { teamId: t.id, total, gained, before: total - gained, joker: !!last && t.joker === last, rank: 0, d: dist(t) };
+  });
+  rows.sort((a, b) => b.total - a.total || a.d - b.d);
+  rows.forEach((r, i) => {
+    const p = rows[i - 1];
+    r.rank = p && p.total === r.total && p.d === r.d ? p.rank : i + 1;
+  });
+  return rows.map(({ d: _d, ...r }) => r);
+}
+
+/** Pořadí na bedně od nejnižšího k prvnímu místu. */
+function finalRanks(g: GameData): number[] {
+  return [...new Set(computeBoard(g).map((r) => r.rank).filter((r) => r <= 3))].sort((a, b) => b - a);
+}
+
+const pub = (q: Question): PublicQuestion => ({
+  id: q.id, type: q.type, text: q.text, options: q.options, emoji: q.emoji, image: q.image, audio: q.audio, unit: q.unit,
+});
+
+const card = (t: TeamRow) => ({ id: t.id, name: t.name, emoji: t.emoji, color: t.color, members: t.members });
+
+function base(g: GameData): BaseView & { cur: Round | null } {
+  const { phase, r, q, seq, deadline, play } = g.state;
+  const list = mainRounds(g.rounds);
+  const cur = g.rounds.find((x) => x.id === r) ?? null;
+  return {
+    v: g.version, now: Date.now(), code: g.code, title: g.title, phase, seq, q, deadline, play,
+    roundNo: cur ? list.indexOf(cur) + 1 : 0,
+    roundCount: list.length,
+    round: cur && { id: cur.id, title: cur.title, intro: cur.intro, count: cur.questions.length, tiebreak: !!cur.tiebreak },
+    teams: g.teams.map(card),
+    board: [],
+    cur,
+  };
+}
+
+const shownAnswer = (q: Question) => (q.type === "bool" ? (q.answer === "ano" ? "Pravda" : "Lež") : q.type === "closest" ? `${q.answer}${q.unit ? ` ${q.unit}` : ""}` : q.answer);
+
+export function screenView(g: GameData): ScreenView {
+  const { cur, ...b } = base(g);
+  const { phase, q } = g.state;
+  const question = cur && (phase === "question" || phase === "reveal") ? cur.questions[q] : null;
+  let reveal: Reveal | null = null;
+  if (phase === "reveal" && question) {
+    const s = scoreQuestion(g, question);
+    reveal = {
+      answer: shownAnswer(question), note: question.note,
+      results: g.teams.map((t) => ({ teamId: t.id, value: s.get(t.id)?.value ?? "", points: s.get(t.id)?.points ?? 0 })),
+    };
+  }
+  const ranks = finalRanks(g);
+  const shownRanks = phase === "final" ? ranks.slice(0, q) : [];
+  const complete = phase === "final" && q >= ranks.length;
+  const board = phase === "board" || phase === "final" ? computeBoard(g) : [];
+  return {
+    ...b,
+    // dokud není vyhlášeno, neposílají se na plátno ani body
+    board: phase === "final" && !complete ? board.filter((r) => shownRanks.includes(r.rank)) : board,
+    question: question ? pub(question) : null,
+    answered: question && phase === "question" ? g.answers.filter((a) => a.qid === question.id && a.value.trim()).map((a) => a.team_id) : [],
+    jokers: cur ? g.teams.filter((t) => t.joker === cur.id).map((t) => t.id) : [],
+    list: phase === "lastcall" && cur ? cur.questions.map(pub) : [],
+    reveal,
+    shownRanks,
+  };
+}
+
+export function teamView(g: GameData, team: TeamRow): TeamView {
+  const { cur, ...b } = base(g);
+  const { phase, q } = g.state;
+  const open = openQuestions(g);
+  const count = !cur || phase === "intro" ? 0 : phase === "question" ? q + 1 : cur.questions.length;
+  const finalShown = phase === "final" && q >= finalRanks(g).length;
+  return {
+    ...b,
+    board: phase === "board" || finalShown ? computeBoard(g) : [],
+    me: { ...card(team), joker: team.joker },
+    open: open.length > 0,
+    questions: (cur?.questions.slice(0, count) ?? []).map((x, i) => {
+      const a = g.answers.find((y) => y.team_id === team.id && y.qid === x.id);
+      const seen = phase === "board" || (phase === "reveal" && i <= q);
+      return {
+        ...pub(x), value: a?.value ?? "", by: a?.by_name ?? "",
+        result: seen ? { answer: shownAnswer(x), points: scoreQuestion(g, x).get(team.id)?.points ?? 0 } : null,
+      };
+    }),
+    revealIndex: phase === "reveal" ? q : null,
+    finalShown,
+  };
+}
+
+export function findProblems(rounds: Round[]): string[] {
+  const out: string[] = [];
+  for (const r of rounds) {
+    if (!r.enabled) continue;
+    r.questions.forEach((q, i) => {
+      const at = `${r.title}, otázka ${i + 1}`;
+      if (!q.text.trim()) out.push(`${at}: chybí znění.`);
+      if (q.text.includes("„…“")) out.push(`${at}: místo tří teček dopište hlášku.`);
+      if (/ fotce| obrázku/.test(q.text) && !q.image) out.push(`${at}: chybí fotka.`);
+      if (!q.answer.trim()) out.push(`${at}: chybí správná odpověď.`);
+      else if (q.type === "choice" && !(q.options ?? []).includes(q.answer)) out.push(`${at}: správná odpověď není mezi možnostmi.`);
+      else if (q.type === "closest" && parseNumber(q.answer) === null) out.push(`${at}: správná odpověď musí být číslo.`);
+    });
+  }
+  return out;
+}
+
+function stepLabel(s: Step | undefined, g: GameData): string {
+  if (!s) return "";
+  const list = mainRounds(g.rounds);
+  const round = g.rounds.find((r) => r.id === s.r);
+  switch (s.phase) {
+    case "intro": return list[0] === round ? "Začít 1. kolo" : `Představit ${list.indexOf(round!) + 1}. kolo`;
+    case "question": return s.q === 0 ? "Ukázat první otázku" : `Ukázat otázku ${s.q + 1}`;
+    case "lastcall": return "Poslední minuta na odpovědi";
+    case "marking": return "Uzavřít odpovědi";
+    case "reveal": return s.q === 0 ? "Odhalit první odpověď" : `Odhalit odpověď ${s.q + 1}`;
+    case "board": return "Ukázat pořadí";
+    case "final": {
+      if (s.q === 0) return "Přejít k vyhlášení";
+      const rank = finalRanks(g)[s.q - 1];
+      return rank === 1 ? "Vyhlásit vítěze" : `Vyhlásit ${rank}. místo`;
+    }
+    default: return "Dál";
+  }
+}
+
+export function hostView(g: GameData): HostView {
+  const s = screenView(g);
+  const cur = g.rounds.find((r) => r.id === g.state.r);
+  const marks: HostView["marks"] = {};
+  for (const q of cur?.questions ?? []) {
+    const sc = scoreQuestion(g, q);
+    marks[q.id] = g.teams.map((t) => {
+      const r = sc.get(t.id);
+      return { teamId: t.id, value: r?.value ?? "", by: r?.by ?? "", auto: r?.auto ?? false, ok: r?.ok ?? false, points: r?.points ?? 0, override: r?.override ?? null };
+    });
+  }
+  const list = steps(g);
+  const i = indexOf(list, g.state);
+  const board = computeBoard(g);
+  const next = list[i + 1];
+  const top = board.filter((r) => r.rank <= 3).map((r) => r.rank);
+  return {
+    ...s,
+    board,
+    rounds: g.rounds, roundsRev: g.rounds_rev,
+    hostTeams: g.teams.map((t) => ({ ...card(t), bonus: t.bonus, joker: t.joker })),
+    marks,
+    problems: findProblems(g.rounds),
+    hasNext: !!next, hasPrev: i > 0,
+    tie: !!tieRound(g.rounds) && !g.state.done.includes(tieRound(g.rounds)!.id) && new Set(top).size < top.length
+      && g.state.phase === "final" && g.state.q === 0,
+    steps: next ? { label: stepLabel(next, g) } : null,
+  };
+}
