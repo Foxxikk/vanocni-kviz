@@ -63,10 +63,11 @@ const VERSION_TTL = 250;
 const versions = new Map<string, { t: number; v: Promise<number | null> }>();
 const games = new Map<string, GameData>();
 
-/** Ověří jen číslo verze; při desítkách telefonů se na databázi ptáme nejvýš čtyřikrát za vteřinu. */
-export async function currentVersion(code: string): Promise<number | null> {
+/** Ověří jen číslo verze; při desítkách telefonů se na databázi ptáme nejvýš čtyřikrát za vteřinu.
+ * Moderátor čte vždy čerstvě: zápis mohl proběhnout na jiné instanci serveru a starý stav by mu vrátil předchozí krok. */
+export async function currentVersion(code: string, fresh = false): Promise<number | null> {
   const hit = versions.get(code);
-  if (hit && Date.now() - hit.t < VERSION_TTL) return hit.v;
+  if (!fresh && hit && Date.now() - hit.t < VERSION_TTL) return hit.v;
   const v = db().then(async (sql) => {
     const [row] = await sql`select version from games where code = ${code}`;
     return row ? (row.version as number) : null;

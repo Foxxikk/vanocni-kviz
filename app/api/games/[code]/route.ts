@@ -7,13 +7,13 @@ export const dynamic = "force-dynamic";
 export const GET = handler(async (req, ctx: Ctx) => {
   const code = await codeOf(ctx);
   const url = new URL(req.url);
-  const version = await currentVersion(code);
+  const role = url.searchParams.get("role");
+  const version = await currentVersion(code, role === "host");
   if (version === null) throw new HttpError(404, "Tahle hra neexistuje. Zkontrolujte kód.");
   const headers = { "cache-control": "no-store" };
   if (url.searchParams.get("v") === String(version)) return new Response(null, { status: 204, headers });
   const game = await loadGame(code, version);
   if (!game) throw new HttpError(404, "Tahle hra neexistuje. Zkontrolujte kód.");
-  const role = url.searchParams.get("role");
   if (role === "host") {
     requireHost(req, game);
     return Response.json(hostView(game), { headers });
