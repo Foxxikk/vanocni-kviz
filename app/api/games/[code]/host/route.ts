@@ -1,6 +1,7 @@
 import { HttpError, mutate } from "@/lib/db";
 import { clean, codeOf, type Ctx, handler, requireHost, token } from "@/lib/http";
-import { findProblems, freshState, goNext, goPrev, goTiebreak, MAX_TEAMS } from "@/lib/game";
+import { settleAfter } from "@/lib/auto";
+import { findProblems, freshState, goNext, goPrev, goTiebreak, MAX_TEAMS, schedule } from "@/lib/game";
 import { EMOJI } from "@/lib/teams";
 import type { GameState } from "@/lib/types";
 
@@ -44,9 +45,39 @@ export const POST = handler(async (req, ctx: Ctx) => {
         await save(s);
         return;
       }
-      case "time":
-        await save({ ...game.state, deadline: Math.max(Date.now(), game.state.deadline ?? 0) + 30000 });
+      case "time": {
+        const { deadline, nextAt } = game.state;
+        const later = (t: number | null | undefined) => Math.max(Date.now(), t ?? 0) + 30000;
+        await save({ ...game.state, deadline: deadline ? later(deadline) : null, nextAt: nextAt ? later(nextAt) : null });
         return;
+      }
+      case "auto": {
+        const n = (v: unknown, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(v)) || min));
+        const s: GameState = { ...game.state, auto: b.on ? { expect: n(b.expect, 1, MAX_TEAMS), pause: n(b.pause, 0, 30), voice: !!b.voice } : null };
+        // změna nastavení za běhu nesmí restartovat časovač, jen zapnutí a vypnutí
+        if (!s.auto) Object.assign(s, { nextAt: null, held: null });
+        else if (!game.state.auto || s.phase === "lobby") {
+          const { deadline } = s;
+          schedule(game, s);
+          if (!s.deadline) s.deadline = deadline;
+        }
+        await save(s);
+        return;
+      }
+      case "hold": {
+        const { nextAt, deadline, auto, held } = game.state;
+        if (!auto || held || !nextAt) return;
+        const now = Date.now();
+        await save({ ...game.state, nextAt: null, deadline: null, held: { next: Math.max(1000, nextAt - now), deadline: deadline ? Math.max(1000, deadline - now) : null } });
+        return;
+      }
+      case "resume": {
+        const { held } = game.state;
+        if (!held) return;
+        const now = Date.now();
+        await save({ ...game.state, held: null, nextAt: now + held.next, deadline: held.deadline ? now + held.deadline : null });
+        return;
+      }
       case "play":
         await save({ ...game.state, play: game.state.play + 1 });
         return;
@@ -75,10 +106,12 @@ export const POST = handler(async (req, ctx: Ctx) => {
         const used = new Set(game.teams.map((t) => t.color));
         const color = Array.from({ length: MAX_TEAMS }, (_, i) => i).find((i) => !used.has(i)) ?? 0;
         await tx`insert into teams (id, code, name, emoji, color, secret) values (${token(6)}, ${code}, ${name}, ${EMOJI[color]}, ${color}, ${token()})`;
+        await settleAfter(tx, code, game.state);
         return;
       }
       case "removeTeam":
         await tx`delete from teams where id = ${team().id}`;
+        await settleAfter(tx, code, game.state);
         return;
       case "title": {
         const title = clean(b.title, 60);
@@ -88,8 +121,8 @@ export const POST = handler(async (req, ctx: Ctx) => {
       case "reset":
         await tx`delete from answers where code = ${code}`;
         if (b.teams) await tx`delete from teams where code = ${code}`;
-        else await tx`update teams set joker = null, bonus = 0 where code = ${code}`;
-        await save({ ...freshState(), seq: game.state.seq + 1 });
+        else await tx`update teams set joker = null, bonus = 0, ready = 0 where code = ${code}`;
+        await save({ ...freshState(), seq: game.state.seq + 1, auto: game.state.auto ?? null });
         return;
       default:
         throw new HttpError(400, "Neznámý příkaz.");

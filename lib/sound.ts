@@ -101,6 +101,8 @@ export const sfx = {
   chime: () => run((t, o) => ["G5", "C6"].forEach((n, i) => pluck(t + i * 0.12, freq(n), o, 0.2))),
   gong: () => run((t, o) => ["C4", "G4", "C5"].forEach((n) => pluck(t, freq(n), o, 0.3, 3))),
   reveal: () => run((t, o) => ["C5", "E5", "G5", "C6"].forEach((n, i) => pluck(t + i * 0.07, freq(n), o, 0.22))),
+  splash: () => run((t, o) => ["C6", "E6", "G5"].forEach((n, i) => pluck(t + i * 0.05, freq(n), o, 0.1, 0.4))),
+  pop: () => run((t, o) => pluck(t, 180 + Math.random() * 60, o, 0.12, 0.5)),
   fanfare: () => run((t, o) => ["G4", "C5", "E5", "G5", "E5", "G5", "C6"].forEach((n, i) => pluck(t + [0, 0.16, 0.32, 0.48, 0.72, 0.88, 1.1][i], freq(n), o, 0.35, i === 6 ? 3 : 1.2))),
 };
 

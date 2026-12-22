@@ -1,5 +1,6 @@
 import { HttpError, mutate } from "@/lib/db";
 import { clean, codeOf, type Ctx, handler, token } from "@/lib/http";
+import { settleAfter } from "@/lib/auto";
 import { MAX_TEAMS } from "@/lib/game";
 import { EMOJI } from "@/lib/teams";
 import { norm } from "@/lib/judge";
@@ -25,10 +26,13 @@ export const POST = handler(async (req, ctx: Ctx) => {
     if (game.teams.some((t) => norm(t.name) === norm(name))) throw new HttpError(409, "Tým s tímhle jménem už hraje. Přidejte se k němu, nebo zvolte jiné jméno.");
     const used = new Set(game.teams.map((t) => t.color));
     const color = Array.from({ length: MAX_TEAMS }, (_, i) => i).find((i) => !used.has(i)) ?? 0;
-    const emoji = EMOJI.includes(body.emoji) ? body.emoji : EMOJI[color % EMOJI.length];
+    // dva týmy se stejnou vlajkou by na plátně nešly rozeznat
+    const flags = new Set(game.teams.map((t) => t.emoji));
+    const emoji = EMOJI.includes(body.emoji) && !flags.has(body.emoji) ? body.emoji : EMOJI.find((e) => !flags.has(e)) ?? EMOJI[0];
     const id = token(6);
     const secret = token();
     await tx`insert into teams (id, code, name, emoji, color, secret, members) values (${id}, ${code}, ${name}, ${emoji}, ${color}, ${secret}, ${tx.json([member])})`;
+    await settleAfter(tx, code, game.state);
     return { teamId: id, secret };
   });
   return Response.json(out);

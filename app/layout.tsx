@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/sansita-swashed";
-import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource/titan-one/400.css";
+import "@fontsource-variable/baloo-2";
 import "./globals.css";
+import "./tv.css";
+import "./phone.css";
+import "./host.css";
 
 export const metadata: Metadata = {
   title: "Vánoční kvíz",

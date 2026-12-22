@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Boat } from "@/components/Boat";
+import { BoatPic } from "@/components/Game";
 import { Qr } from "@/components/Qr";
 
 export default function Print({ code }: { code: string }) {
@@ -20,7 +20,7 @@ export default function Print({ code }: { code: string }) {
         <Qr value={url} label="QR kód do hry" />
         <h2>Naskenujte a hrajte</h2>
         <p>Namiřte fotoaparát telefonu na kód a klepněte na odkaz. Nebo do prohlížeče napište <b>{nice}</b>.</p>
-        <div className="poster-boats">{[0, 1, 2, 3, 4].map((c) => <Boat key={c} color={c} />)}</div>
+        <div className="poster-boats">{[0, 1, 2, 3, 4].map((c) => <BoatPic key={c} color={c} emoji={["🦌", "🐟", "⭐", "🔔", "🍪"][c]} />)}</div>
       </section>
       <section className="page cards">
         {Array.from({ length: 8 }, (_, i) => (

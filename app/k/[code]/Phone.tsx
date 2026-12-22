@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Boat } from "@/components/Boat";
+import { BoatPic, Ring, Shape } from "@/components/Game";
 import { Qr } from "@/components/Qr";
 import { api, ApiError, nb, points, store, useGame, useLeft, useWakeLock } from "@/lib/client";
 import { COLORS, EMOJI, NAME_IDEAS } from "@/lib/teams";
@@ -10,6 +10,7 @@ interface Me {
   secret: string;
   member: string;
 }
+const buzz = (ms: number | number[]) => navigator.vibrate?.(ms);
 
 export default function Phone({ code }: { code: string }) {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -36,103 +37,130 @@ export default function Phone({ code }: { code: string }) {
     setMe(m);
   }, [key]);
 
-  if (me === undefined) return <main className="phone" />;
-  return me ? <Play code={code} me={me} leave={() => save(null)} /> : <Join code={code} invite={invite} done={save} />;
+  return (
+    <div className="phone-bg">
+      {me === undefined ? <main className="phone" /> : me ? <Play code={code} me={me} leave={() => save(null)} /> : <Join code={code} invite={invite} done={save} />}
+    </div>
+  );
 }
 
+/** Připojení po krocích: na každé obrazovce jediná otázka a jediné velké tlačítko. */
 function Join({ code, invite, done }: { code: string; invite: string | null; done: (m: Me) => void }) {
   const { view, error } = useGame<ScreenView>(code, { role: "screen", every: 2500 });
+  const [step, setStep] = useState<"name" | "choose" | "pick" | "build">("name");
   const [member, setMember] = useState("");
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState(EMOJI[0]);
-  const [mode, setMode] = useState<"new" | "join">("new");
-  const [pick, setPick] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const idea = useRef(0);
   useEffect(() => {
     setMember(store.get("kviz:jmeno") ?? "");
     idea.current = Math.floor(Math.random() * NAME_IDEAS.length);
-    setEmoji(EMOJI[Math.floor(Math.random() * EMOJI.length)]);
   }, []);
+  // znak, který už jiný tým má, se nabízí až naposled
+  const taken = new Set(view?.teams.map((t) => t.emoji));
+  const takenKey = [...taken].join("");
+  useEffect(() => {
+    if (step === "build") return;
+    const free = EMOJI.filter((e) => !takenKey.includes(e));
+    if (free.length) setEmoji(free[Math.floor(Math.random() * free.length)]);
+  }, [takenKey, step]);
 
   if (!view) {
     return (
-      <main className="phone center">
-        {error?.status === 404 ? (
-          <>
-            <h1>Kód {code} nikam nevede</h1>
-            <p>Naskenujte QR kód z televize ještě jednou, nebo kód opište ručně.</p>
-            <a className="btn dark" href="/">Zadat kód</a>
-          </>
-        ) : <p>{error ? error.message : "Načítám kvíz…"}</p>}
+      <main className="phone middle">
+        <div className="card">
+          {error?.status === 404 ? (
+            <>
+              <h1>Kód {code} nikam nevede</h1>
+              <p>Naskenujte QR kód z televize ještě jednou, nebo kód opište ručně.</p>
+              <a className="big-btn" href="/">Zadat kód</a>
+            </>
+          ) : <p>{error ? error.message : "Načítám kvíz…"}</p>}
+        </div>
       </main>
     );
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function join(body: Record<string, unknown>) {
     setErr("");
-    if (!member.trim()) return setErr("Napište svoje jméno.");
-    if (!invite && mode === "new" && !name.trim()) return setErr("Vymyslete jméno týmu.");
-    if (!invite && mode === "join" && !pick) return setErr("Vyberte tým, ke kterému patříte.");
     setBusy(true);
     try {
-      const body = invite ? { member, secret: invite } : mode === "new" ? { member, name, emoji } : { member, teamId: pick };
-      const r = await api<{ secret: string }>(`/api/games/${code}/join`, { json: body });
+      const r = await api<{ secret: string }>(`/api/games/${code}/join`, { json: { member, ...body } });
+      buzz(40);
       done({ secret: r.secret, member: member.trim() });
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
     }
   }
+  const free = Array.from({ length: COLORS.length }, (_, i) => i).find((i) => !view.teams.some((t) => t.color === i)) ?? 0;
 
   return (
-    <main className="phone">
-      <form className="join" onSubmit={submit}>
-        <h1>{view.title}</h1>
-        <label>
-          Jak ti říkají?
-          <input value={member} onChange={(e) => setMember(e.target.value)} maxLength={20} placeholder="Třeba Babička" autoComplete="given-name" />
-        </label>
-        {invite ? <p className="hint">Tenhle kód tě připojí rovnou k týmu, který ti ho ukázal.</p> : (
-          <>
-            {view.teams.length > 0 && (
-              <div className="seg" role="group" aria-label="Založit tým, nebo se přidat">
-                <button type="button" aria-pressed={mode === "new"} onClick={() => setMode("new")}>Založit tým</button>
-                <button type="button" aria-pressed={mode === "join"} onClick={() => setMode("join")}>Přidat se k týmu</button>
-              </div>
-            )}
-            {mode === "new" ? (
-              <>
-                <label>
-                  Jméno týmu
-                  <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder={NAME_IDEAS[idea.current]} autoComplete="off" />
-                </label>
-                <button type="button" className="link" onClick={() => setName(NAME_IDEAS[idea.current++ % NAME_IDEAS.length])}>Vymyslet za nás</button>
-                <fieldset>
-                  <legend>Znak týmu</legend>
-                  <div className="emoji-grid">
-                    {EMOJI.map((x) => <button type="button" key={x} aria-pressed={x === emoji} aria-label={`Znak ${x}`} onClick={() => setEmoji(x)}>{x}</button>)}
-                  </div>
-                </fieldset>
-              </>
-            ) : (
-              <div className="team-pick">
-                {view.teams.map((t) => (
-                  <button type="button" key={t.id} aria-pressed={pick === t.id} onClick={() => setPick(t.id)} style={{ "--c": COLORS[t.color] } as React.CSSProperties}>
-                    <span>{t.emoji}</span>
-                    <b>{t.name}</b>
-                    <small>{t.members.join(", ")}</small>
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-        {err && <p className="err" role="alert">{err}</p>}
-        <button className="btn dark big" disabled={busy}>{busy ? "Připojuji…" : invite || mode === "join" ? "Přidat se" : "Založit tým"}</button>
-      </form>
+    <main className="phone join">
+      <h1 className="logo">{view.title}</h1>
+      {step === "name" && (
+        <form className="card" onSubmit={(e) => {
+          e.preventDefault();
+          if (!member.trim()) return setErr("Napište svoje jméno, ať vás ostatní poznají.");
+          setErr("");
+          if (invite) join({ secret: invite });
+          else setStep(view.teams.length ? "choose" : "build");
+        }}>
+          <label htmlFor="me">Jak ti říkají?</label>
+          <input id="me" value={member} onChange={(e) => setMember(e.target.value)} maxLength={20} placeholder="Třeba Babička" autoComplete="given-name" />
+          {err && <p className="err" role="alert">{err}</p>}
+          <button className="big-btn" disabled={busy}>{invite ? "Nastoupit do týmu" : "Dál"}</button>
+        </form>
+      )}
+      {step === "choose" && (
+        <div className="card">
+          <h2>Ahoj, {member.trim()}!</h2>
+          <button className="big-btn" onClick={() => setStep("build")}>Založit nový tým</button>
+          <button className="big-btn blue" onClick={() => setStep("pick")}>Přidat se k týmu</button>
+          <p className="hint">Nový tým zakládá jen jeden od stolu. Ostatní se k němu přidají.</p>
+        </div>
+      )}
+      {step === "pick" && (
+        <div className="card">
+          <h2>Ke komu patříš?</h2>
+          <div className="team-pick">
+            {view.teams.map((t) => (
+              <button key={t.id} disabled={busy} onClick={() => join({ teamId: t.id })} style={{ "--c": COLORS[t.color] } as React.CSSProperties}>
+                <BoatPic color={t.color} emoji={t.emoji} />
+                <b>{t.name}</b>
+                <small>{t.members.join(", ")}</small>
+              </button>
+            ))}
+          </div>
+          {err && <p className="err" role="alert">{err}</p>}
+          <button className="link" onClick={() => setStep("choose")}>Zpět</button>
+        </div>
+      )}
+      {step === "build" && (
+        <form className="card build" onSubmit={(e) => {
+          e.preventDefault();
+          if (!name.trim()) return setErr("Loďka potřebuje jméno. Kostka vám nějaké vymyslí.");
+          join({ name, emoji });
+        }}>
+          <BoatPic color={free} emoji={emoji} className="hero" />
+          <label htmlFor="team">Jméno loďky</label>
+          <div className="with-dice">
+            <input id="team" value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder={NAME_IDEAS[idea.current]} autoComplete="off" />
+            <button type="button" className="dice" aria-label="Vymyslet jméno za nás" onClick={() => { setErr(""); setName(NAME_IDEAS[idea.current++ % NAME_IDEAS.length]); }}>🎲</button>
+          </div>
+          <fieldset>
+            <legend>Vlajka</legend>
+            <div className="emoji-grid">
+              {[...EMOJI].sort((a, b) => Number(taken.has(a)) - Number(taken.has(b))).map((x) => <button type="button" key={x} aria-pressed={x === emoji} aria-label={`Vlajka ${x}`} onClick={() => setEmoji(x)}>{x}</button>)}
+            </div>
+          </fieldset>
+          {err && <p className="err" role="alert">{err}</p>}
+          <button className="big-btn" disabled={busy}>{busy ? "Spouštím loďku…" : "Vyplout"}</button>
+          {view.teams.length > 0 && <button type="button" className="link" onClick={() => setStep("choose")}>Zpět</button>}
+        </form>
+      )}
     </main>
   );
 }
@@ -145,19 +173,22 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
   const [sheet, setSheet] = useState(false);
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState<"" | "busy" | "retry">("");
-  const queue = useRef(new Map<string, string>());
+  /** otázky, které hráč po odeslání znovu otevřel */
+  const [editing, setEditing] = useState<string | null>(null);
+  const queue = useRef(new Map<string, { value: string; sent: boolean }>());
   const working = useRef(false);
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const total = useRef(60);
   useWakeLock(true);
 
   const flush = useCallback(async () => {
     if (working.current) return;
     working.current = true;
     while (queue.current.size) {
-      const [qid, value] = queue.current.entries().next().value!;
+      const [qid, item] = queue.current.entries().next().value!;
       setSaving("busy");
       try {
-        await api(`/api/games/${code}/answer`, { json: { qid, value, by: me.member }, headers });
+        await api(`/api/games/${code}/answer`, { json: { qid, ...item, by: me.member }, headers });
         setMsg("");
       } catch (e) {
         const st = (e as ApiError).status;
@@ -168,7 +199,7 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
         }
         setMsg((e as Error).message);
       }
-      if (queue.current.get(qid) === value) queue.current.delete(qid);
+      if (queue.current.get(qid) === item) queue.current.delete(qid);
       else continue;
       // jiná instance serveru může ještě čtvrt vteřiny vracet starou verzi
       await new Promise((r) => setTimeout(r, 300));
@@ -179,19 +210,26 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
     working.current = false;
   }, [code, headers, me.member, refresh]);
 
-  const answer = (qid: string, value: string, now: boolean) => {
+  const answer = (qid: string, value: string, sent: boolean) => {
     setDrafts((d) => ({ ...d, [qid]: value }));
-    queue.current.set(qid, value);
+    queue.current.set(qid, { value, sent });
     clearTimeout(typing.current);
-    if (now) flush();
-    else typing.current = setTimeout(flush, 450);
+    if (sent) {
+      buzz(30);
+      setEditing(null);
+      flush();
+    } else typing.current = setTimeout(flush, 450);
   };
 
   // nová otázka nebo odhalení přepne telefon na to, co je na plátně
   const stage = view ? `${view.phase}:${view.round?.id}:${view.q}` : "";
   useEffect(() => {
     if (!view) return;
+    setEditing(null);
+    if (view.deadline) total.current = Math.max(1, (view.deadline - Date.now() - offset.current) / 1000);
     if (view.phase === "question" || view.phase === "reveal") setIdx(view.q);
+    if (view.phase === "question") buzz(60);
+    if (view.phase === "reveal") buzz(view.questions[view.q]?.result?.points ? [60, 60, 120] : 30);
     if (view.phase === "lastcall") {
       const empty = view.questions.findIndex((q) => !q.value);
       setIdx(empty < 0 ? 0 : empty);
@@ -201,116 +239,108 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
   }, [stage]);
 
   const left = useLeft(view?.phase === "lastcall" || view?.phase === "question" ? view.deadline : null, offset);
+  const next = useLeft(view?.nextAt, offset);
+  if (left !== null && left > total.current) total.current = left;
+
+  const ready = async () => {
+    buzz(40);
+    await flush();
+    await api(`/api/games/${code}/ready`, { json: { seq: view?.seq }, headers }).catch((e) => setMsg(e.message));
+    await new Promise((r) => setTimeout(r, 300));
+    await refresh();
+  };
 
   if (error?.status === 401) {
     return (
-      <main className="phone center">
-        <h1>Váš tým ve hře není</h1>
-        <p>Moderátor ho odebral, nebo začal nový kvíz.</p>
-        <button className="btn dark" onClick={leave}>Připojit se znovu</button>
+      <main className="phone middle">
+        <div className="card">
+          <h1>Váš tým ve hře není</h1>
+          <p>Někdo ho odebral, nebo začal nový kvíz.</p>
+          <button className="big-btn" onClick={leave}>Připojit se znovu</button>
+        </div>
       </main>
     );
   }
-  if (!view) return <main className="phone center"><p>{error ? error.message : "Načítám kvíz…"}</p></main>;
+  if (!view) return <main className="phone middle"><div className="card"><p>{error ? error.message : "Načítám kvíz…"}</p></div></main>;
 
   const q = view.questions[Math.min(idx, view.questions.length - 1)];
   const mine = view.board.find((b) => b.teamId === view.me.id);
-  const editable = view.open && (view.phase !== "lastcall" || (left ?? 1) > 0);
+  const closing = view.phase === "lastcall" && left !== null && left <= 0;
+  const editable = view.open && !closing;
   const val = (x: { id: string; value: string }) => drafts[x.id] ?? x.value;
   const showQs = ["question", "lastcall", "marking", "reveal"].includes(view.phase) && q;
   const gained = view.questions.reduce((s, x) => s + (x.result?.points ?? 0), 0);
+  const isReady = view.ready.includes(view.me.id);
+  const waiting = view.teams.length - view.ready.length;
+  const readyBtn = (label: string, done: string) => isReady
+    ? <p className="done-bar">{done} {waiting > 0 && <small>{waiting === 1 ? "Čeká se na 1 tým." : waiting < 5 ? `Čeká se na ${waiting} týmy.` : `Čeká se na ${waiting} týmů.`}</small>}</p>
+    : <button className="big-btn" onClick={ready}>{label}</button>;
 
   return (
     <main className="phone" style={{ "--c": COLORS[view.me.color] } as React.CSSProperties}>
       <header className="ph-head">
-        <button onClick={() => setSheet(true)} aria-label="Zobrazit tým">
-          <span className="ph-emoji">{view.me.emoji}</span>
-          <b>{view.me.name}</b>
-          <small>{view.me.members.length > 1 ? `${view.me.members.length} u stolu` : "Přizvat další"}</small>
+        <button onClick={() => setSheet(true)} aria-label="Zobrazit tým a přizvat další">
+          <BoatPic color={view.me.color} emoji={view.me.emoji} />
+          <span><b>{view.me.name}</b><small>{view.me.members.length > 1 ? `Posádka ${view.me.members.length}, přizvat další` : "Přizvat další"}</small></span>
         </button>
-        {left !== null && <span className={`ph-time${left <= 10 ? " low" : ""}`}>{Math.ceil(left)} s</span>}
+        {left !== null && !view.held && <Ring left={left} total={total.current} />}
       </header>
 
-      {error && <p className="offline" role="status">Bez spojení. Odpovědi se odešlou, jakmile se vrátí.</p>}
+      {error && <p className="note-bar" role="status">Bez spojení. Odpovědi se odešlou, jakmile se vrátí.</p>}
+      {view.held && <p className="note-bar" role="status">Hra má pauzu.</p>}
 
       {view.phase === "lobby" && (
-        <section className="ph-card center">
-          <div className="ph-boat"><Boat color={view.me.color} /></div>
-          <h1>Plujete!</h1>
-          <p>Vaše loďka už je na televizi. Než se začne, přizvěte zbytek stolu: ať si naskenují tenhle kód.</p>
+        <section className="card center">
+          <TapBoat view={view} code={code} headers={headers} />
+          <p className="crew">{view.me.members.join(", ")}</p>
           <TeamQr code={code} secret={me.secret} />
+          <p className="hint">Tenhle kód ukažte ostatním u stolu, ať nastoupí k vám na palubu.</p>
+          {view.auto ? readyBtn("Jsme všichni, můžeme začít", "Připraveno!") : <p className="wait">Čekáme na start.</p>}
+          {view.auto && next !== null && <p className="wait">Začínáme za {Math.ceil(next)} s</p>}
         </section>
       )}
 
       {view.phase === "intro" && view.round && (
-        <section className="ph-card center">
-          <p className="ph-no">{view.roundNo}. kolo</p>
-          <h1>{view.round.title}</h1>
+        <section className="card center">
+          <p className="kicker">{view.roundNo}. kolo z {view.roundCount}</p>
+          <h1>{nb(view.round.title)}</h1>
           <p>{nb(view.round.intro)}</p>
           <Joker view={view} code={code} headers={headers} refresh={refresh} />
+          {view.auto && view.me.joker !== view.round.id && readyBtn(view.me.joker ? "Jdeme na to" : "Jedeme bez žolíka", "Připraveno!")}
         </section>
       )}
 
       {showQs && (
         <>
-          <nav className="chips" aria-label="Otázky v kole">
-            {view.questions.map((x, i) => (
-              <button key={x.id} aria-current={i === idx} className={x.result ? (x.result.points ? "ok" : "no") : val(x) ? "filled" : ""} onClick={() => setIdx(i)} aria-label={`Otázka ${i + 1}${val(x) ? ", vyplněná" : ", prázdná"}`}>
-                {i + 1}
-              </button>
-            ))}
-          </nav>
-          {view.phase === "lastcall" && editable && <p className="banner">Poslední minuta. Zkontrolujte si odpovědi, pak se list uzavře.</p>}
-          {((view.phase === "lastcall" && !editable) || view.phase === "marking") && <p className="banner">Odevzdáno. Moderátor opravuje.</p>}
-          <section className="ph-card" key={q.id}>
-            {q.emoji && <p className="ph-emo">{q.emoji}</p>}
-            {q.image && <img className="ph-img" src={`/api/media/${q.image}`} alt="Obrázek k otázce" />}
-            <h2>{nb(q.text)}</h2>
-            {q.audio && view.phase === "question" && <p className="hint">Melodie hraje z televize. Přehrát znovu ji může moderátor.</p>}
-            {q.type === "choice" || q.type === "bool" ? (
-              <div className={`opts ${q.type}`}>
-                {(q.type === "bool" ? [["ano", "Pravda"], ["ne", "Lež"]] : (q.options ?? []).map((o) => [o, o])).map(([v, label], i) => (
-                  <button key={v} disabled={!editable} aria-pressed={val(q) === v} className={q.result?.answer === label ? "right" : ""} onClick={() => answer(q.id, v, true)}>
-                    {q.type === "choice" && <i>{"ABCDEF"[i]}</i>}
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="line">
-                <input
-                  aria-label="Vaše odpověď"
-                  value={val(q)}
-                  disabled={!editable}
-                  maxLength={120}
-                  inputMode={q.type === "closest" ? "decimal" : "text"}
-                  placeholder={editable ? (q.type === "closest" ? "Váš tip" : "Pište sem") : "Bez odpovědi"}
-                  autoComplete="off"
-                  onChange={(e) => answer(q.id, e.target.value, false)}
-                  onBlur={() => flush()}
-                />
-                {q.unit && <span>{q.unit}</span>}
-              </div>
-            )}
-            {q.result ? (
-              <p className={`verdict ${q.result.points ? "ok" : "no"}`}>
-                {q.result.points ? `Správně, ${points(q.result.points)}.` : val(q) ? "Tentokrát vedle." : "Bez odpovědi."} {!q.result.points && <>Bylo to <b>{q.result.answer}</b>.</>}
-              </p>
-            ) : (
-              <p className="saved" aria-live="polite">
-                {msg || (saving === "retry" ? "Čekám na spojení…" : saving ? "Ukládám…" : val(q) ? `Uloženo${q.by && view.me.members.length > 1 ? ` (${q.by})` : ""}` : editable ? "Odpověď můžete měnit až do konce kola." : "")}
-              </p>
-            )}
-          </section>
-          {view.phase === "reveal" && <p className="ph-sum">V tomhle kole zatím {points(gained)}{view.me.joker === view.round?.id ? ", žolík je zdvojnásobí" : ""}.</p>}
+          {view.questions.length > 1 && (
+            <nav className="chips" aria-label="Otázky v kole">
+              {view.questions.map((x, i) => (
+                <button key={x.id} aria-current={i === idx} className={x.result ? (x.result.points ? "ok" : "no") : val(x) ? "filled" : ""} onClick={() => setIdx(i)} aria-label={`Otázka ${i + 1}${val(x) ? ", vyplněná" : ", prázdná"}`}>{i + 1}</button>
+              ))}
+            </nav>
+          )}
+          {view.phase === "lastcall" && editable && <p className="note-bar">Poslední minuta! Prázdné otázky mají čárkovaný okraj.</p>}
+          {(closing || view.phase === "marking") && <p className="note-bar">Odevzdáno. Teď se počítají body.</p>}
+          {view.phase === "reveal" && q.result && idx === view.q && (
+            <div className={`result ${q.result.points ? "ok" : "no"}`} role="status">
+              <b>{q.result.points ? "Správně!" : val(q) ? "Vedle" : "Bez odpovědi"}</b>
+              {q.result.points ? <span>+{q.result.points}</span> : null}
+              {q.result.points > 0 && <Burst />}
+            </div>
+          )}
+          <Answer key={q.id} q={q} view={view} value={val(q)} editable={editable} editing={editing === q.id} setEditing={(on) => setEditing(on ? q.id : null)} answer={answer} saving={saving} msg={msg} />
+          {view.phase === "lastcall" && editable && view.auto && readyBtn("Odevzdat list", "List je odevzdaný.")}
+          {view.phase === "reveal" && <p className="sum">V tomhle kole {points(gained)}{view.me.joker === view.round?.id ? ", žolík je zdvojnásobí" : ""}</p>}
         </>
       )}
 
       {view.phase === "board" && mine && (
-        <section className="ph-card center">
-          <p className="ph-no">Průběžné pořadí</p>
-          <h1>{mine.rank}. místo</h1>
-          <p>{points(mine.total)}, z toho {mine.gained} za poslední kolo{mine.joker ? " (se žolíkem)" : ""}.</p>
+        <section className="card center">
+          <p className="kicker">{view.isBreak ? "Přestávka" : "Průběžné pořadí"}</p>
+          <h1 className="place">{mine.rank}. místo</h1>
+          <p>{points(mine.total)}, z toho {mine.gained} za poslední kolo{mine.joker ? " se žolíkem" : ""}.</p>
+          {view.isBreak && readyBtn("Jsme zpátky", "Jste zpátky!")}
+          {view.isBreak && next !== null && <p className="wait">Pokračujeme za {next > 90 ? `${Math.ceil(next / 60)} min` : `${Math.ceil(next)} s`}</p>}
           <ol className="mini-board">
             {view.board.map((b) => {
               const t = view.teams.find((x) => x.id === b.teamId);
@@ -321,17 +351,18 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
       )}
 
       {view.phase === "final" && (
-        <section className="ph-card center">
+        <section className="card center">
           {view.finalShown && mine ? (
             <>
-              <div className="ph-boat"><Boat color={view.me.color} star={mine.rank === 1} /></div>
-              <h1>{mine.rank === 1 ? "Vyhráli jste!" : `${mine.rank}. místo`}</h1>
+              <BoatPic color={view.me.color} emoji={view.me.emoji} className={`hero${mine.rank === 1 ? " win" : ""}`} />
+              <h1 className="place">{mine.rank === 1 ? "Vyhráli jste!" : `${mine.rank}. místo`}</h1>
               <p>Celkem {points(mine.total)}. {mine.rank === 1 ? "Máte nárok na první výběr z talíře s cukrovím." : "Díky za hru a veselé Vánoce."}</p>
+              {mine.rank === 1 && <Burst />}
             </>
           ) : (
             <>
               <h1>Vyhlašuje se</h1>
-              <p>Dívejte se na televizi.</p>
+              <p>Dívejte se na televizi!</p>
             </>
           )}
         </section>
@@ -340,16 +371,89 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
       {sheet && (
         <div className="sheet" role="dialog" aria-modal="true" aria-label="Tým">
           <div>
-            <h2>{view.me.emoji} {view.me.name}</h2>
+            <h2>{view.me.name}</h2>
             <p>{view.me.members.join(", ")}</p>
             <TeamQr code={code} secret={me.secret} />
-            <p className="hint">Kdo naskenuje tenhle kód, přidá se k vašemu týmu a uvidí stejné odpovědi.</p>
-            <button className="btn dark" onClick={() => setSheet(false)}>Zavřít</button>
+            <p className="hint">Kdo naskenuje tenhle kód, nastoupí k vám a uvidí stejné odpovědi.</p>
+            <button className="big-btn" onClick={() => setSheet(false)}>Zpět do hry</button>
             <button className="link" onClick={leave}>Odejít do jiného týmu</button>
           </div>
         </div>
       )}
     </main>
+  );
+}
+
+function Answer({ q, view, value, editable, editing, setEditing, answer, saving, msg }: {
+  q: TeamView["questions"][number]; view: TeamView; value: string; editable: boolean; editing: boolean; setEditing: (on: boolean) => void;
+  answer: (qid: string, value: string, sent: boolean) => void; saving: string; msg: string;
+}) {
+  const tiles = q.type === "bool" ? [["ano", "Pravda", 3, 5], ["ne", "Lež", 0, 4]] as const : q.type === "choice" ? (q.options ?? []).map((o, i) => [o, o, i, i] as const) : null;
+  const sent = q.sent && !editing;
+  const who = q.by && view.me.members.length > 1 ? ` (${q.by})` : "";
+  const status = msg || (saving === "retry" ? "Čekám na spojení…" : saving ? "Posílám…" : "");
+  return (
+    <section className="card quest-card">
+      {q.emoji && <p className="ph-emo">{q.emoji}</p>}
+      {q.image && <img className="ph-img" src={`/api/media/${q.image}`} alt="Obrázek k otázce" />}
+      <h2>{nb(q.text)}</h2>
+      {q.audio && view.phase === "question" && <p className="hint">Melodie hraje z televize.</p>}
+      {tiles ? (
+        <>
+          <div className={`ptiles ${q.type}${value ? " chosen" : ""}${q.result ? " over" : ""}`}>
+            {tiles.map(([v, label, color, shape]) => (
+              <button key={v} className={`tile t${color}${q.result ? (q.result.answer === label ? " right" : "") : ""}`} disabled={!editable} aria-pressed={value === v} onClick={() => answer(q.id, v, true)}>
+                <Shape i={shape} /><span>{label}</span>
+              </button>
+            ))}
+          </div>
+          {!q.result && <p className="saved" aria-live="polite">{status || (value ? `Máte to na palubě${who}. ${editable ? "Klepnutím jinam odpověď změníte." : ""}` : editable ? "Klepněte na odpověď." : "")}</p>}
+        </>
+      ) : (
+        <form className="write" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); answer(q.id, value, true); }}>
+          <div className="field">
+            <input
+              aria-label="Vaše odpověď" value={value} disabled={!editable || sent} maxLength={120}
+              inputMode={q.type === "closest" ? "decimal" : "text"} enterKeyHint="send" autoComplete="off"
+              placeholder={editable ? (q.type === "closest" ? "Váš tip" : "Pište sem") : "Bez odpovědi"}
+              onChange={(e) => answer(q.id, e.target.value, false)}
+            />
+            {q.unit && <span>{q.unit}</span>}
+          </div>
+          {editable && (sent
+            ? <><p className="done-bar">{value ? "Odesláno!" : "Tuhle necháváte být."}</p><button type="button" className="link" onClick={() => setEditing(true)}>Ještě to změnit</button></>
+            : <><button className="big-btn" disabled={!value.trim()}>Odeslat odpověď</button>{!value.trim() && view.auto && <button type="button" className="link" onClick={() => answer(q.id, "", true)}>Nevíme, pojďme dál</button>}</>)}
+          {!q.result && <p className="saved" aria-live="polite">{status || (value && !sent && editable ? `Rozepsané vidí i ostatní z týmu${who}.` : "")}</p>}
+          {q.result && !q.result.points && <p className="right-was">Správně je <b>{q.result.answer}</b></p>}
+        </form>
+      )}
+    </section>
+  );
+}
+
+function Burst() {
+  return <i className="burst" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ "--a": `${i * 20}deg`, "--d": `${70 + ((i * 37) % 60)}px`, background: COLORS[i % 6] } as React.CSSProperties} />)}</i>;
+}
+
+/** V přístavu loďka poslouchá klepnutí, na plátně ve stejnou chvíli vyskočí. */
+function TapBoat({ view, code, headers }: { view: TeamView; code: string; headers: Record<string, string> }) {
+  const [n, setN] = useState(0);
+  const last = useRef(0);
+  return (
+    <button
+      className="tap-boat"
+      onClick={() => {
+        setN((x) => x + 1);
+        buzz(20);
+        if (Date.now() - last.current < 1500) return;
+        last.current = Date.now();
+        api(`/api/games/${code}/wave`, { method: "POST", headers }).catch(() => {});
+      }}
+    >
+      <span key={n} className={n ? "hop" : ""}><BoatPic color={view.me.color} emoji={view.me.emoji} className="hero" /></span>
+      <b>Plujete! Klepněte na loďku</b>
+      <small>a sledujte televizi</small>
+    </button>
   );
 }
 
@@ -365,6 +469,7 @@ function Joker({ view, code, headers, refresh }: { view: TeamView; code: string;
   const set = async (on: boolean) => {
     setBusy(true);
     setErr("");
+    buzz(40);
     try {
       await api(`/api/games/${code}/joker`, { json: { on }, headers });
       await new Promise((r) => setTimeout(r, 300));
@@ -375,13 +480,13 @@ function Joker({ view, code, headers, refresh }: { view: TeamView; code: string;
     setBusy(false);
   };
   return (
-    <div className="joker">
+    <>
       <button className={`joker-card${here ? " on" : ""}`} aria-pressed={here} disabled={busy} onClick={() => set(!here)}>
-        <span>×2</span>
-        <b>{here ? "Žolík je vsazený" : "Vsadit žolíka"}</b>
-        <small>{here ? "Klepnutím ho vezmete zpět" : "Zdvojnásobí body z tohohle kola, máte jen jednoho"}</small>
+        <i>×2</i>
+        <b>{here ? "Žolík je ve hře" : "Vsadit žolíka"}</b>
+        <small>{here ? "Klepnutím ho vezmete zpět" : "Dvojnásobek bodů z tohohle kola. Máte jen jednoho."}</small>
       </button>
       {err && <p className="err">{err}</p>}
-    </div>
+    </>
   );
 }

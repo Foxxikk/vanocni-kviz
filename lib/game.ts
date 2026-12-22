@@ -8,7 +8,7 @@ const GRACE_MS = 2500;
 export const MAX_TEAMS = 12;
 
 export const freshState = (): GameState => ({
-  phase: "lobby", r: null, q: 0, seq: 1, deadline: null, play: 0, done: [], revealed: [],
+  phase: "lobby", r: null, q: 0, seq: 1, deadline: null, play: 0, done: [], revealed: [], auto: null, nextAt: null, held: null,
 });
 
 export const mainRounds = (rounds: Round[]) => rounds.filter((r) => r.enabled && !r.tiebreak && r.questions.length > 0);
@@ -53,7 +53,104 @@ function enter(g: GameData, step: Step): GameState {
   if (step.phase === "reveal" && step.r && !next.revealed.includes(step.r)) next.revealed.push(step.r);
   if (step.r && (step.phase === "board" || (round?.tiebreak && step.phase === "reveal")) && !next.done.includes(step.r)) next.done.push(step.r);
   if (step.phase === "final") for (const r of mainRounds(g.rounds)) if (!next.done.includes(r.id)) next.done.push(r.id);
+  schedule(g, next);
   return next;
+}
+
+/** Jak dlouho trvá text přečíst nahlas. */
+const readMs = (...parts: (string | undefined)[]) => (parts.join(" ").length / 14) * 1000;
+
+/** Přestávka je při pořadí po prostředním kole. */
+function breakHere(g: GameData, s: GameState): boolean {
+  const main = mainRounds(g.rounds);
+  return !!s.auto?.pause && s.phase === "board" && main.length >= 3 && main[Math.ceil(main.length / 2) - 1]?.id === s.r;
+}
+
+/** Auto mod: naplánuje, kdy se z téhle fáze jde dál. Bez auto modu jen uklidí. */
+export function schedule(g: GameData, s: GameState) {
+  s.nextAt = null;
+  s.held = null;
+  if (!s.auto) return;
+  const now = Date.now();
+  const round = g.rounds.find((r) => r.id === s.r);
+  const q = round?.questions[s.q];
+  switch (s.phase) {
+    case "lobby": {
+      settle(g, s);
+      return;
+    }
+    case "intro":
+      s.nextAt = now + 22000 + readMs(round?.intro);
+      return;
+    case "question":
+      s.deadline = now + (round?.seconds || 45) * 1000 + readMs(q?.text, ...(q?.options ?? []));
+      s.nextAt = s.deadline + 1500;
+      if (q?.audio) s.play = 1;
+      return;
+    case "lastcall":
+      s.nextAt = s.deadline! + 3000;
+      return;
+    case "marking":
+      s.nextAt = now + 6000;
+      return;
+    case "reveal":
+      s.nextAt = now + 6500 + readMs(q?.answer, q?.note);
+      return;
+    case "board":
+      s.nextAt = now + (breakHere(g, s) ? s.auto.pause * 60000 : 15000);
+      return;
+    case "final":
+      s.nextAt = s.q >= finalRanks({ ...g, state: s }).length ? null : now + 9000;
+  }
+}
+
+export function readyTeams(g: GameData, s: GameState = g.state): string[] {
+  const q = s.phase === "question" ? g.rounds.find((r) => r.id === s.r)?.questions[s.q] : null;
+  return g.teams
+    .filter((t) => (q ? g.answers.some((a) => a.team_id === t.id && a.qid === q.id && a.sent) : t.ready === s.seq || (s.phase === "intro" && t.joker === s.r)))
+    .map((t) => t.id);
+}
+
+/** Když jsou všichni hotoví, nečeká se na konec časovače. Mění předaný stav, vrací, jestli se něco změnilo. */
+export function settle(g: GameData, s: GameState): boolean {
+  if (!s.auto || s.held) return false;
+  const now = Date.now();
+  const before = `${s.nextAt}:${s.deadline}`;
+  const all = g.teams.length > 0 && readyTeams(g, s).length === g.teams.length;
+  const sooner = (ms: number) => {
+    if (s.nextAt) s.nextAt = Math.min(s.nextAt, now + ms);
+  };
+  if (s.phase === "lobby") {
+    if (g.teams.length < s.auto.expect || findProblems(g.rounds).length || !mainRounds(g.rounds).length) s.nextAt = null;
+    else {
+      s.nextAt ??= now + 90000;
+      if (all) sooner(10000);
+      // kdo se připojil na poslední chvíli, dostane čas se rozkoukat
+      else if (s.nextAt < now + 30000) s.nextAt = now + 30000;
+    }
+  } else if (all) {
+    if (s.phase === "intro") sooner(2500);
+    if (s.phase === "board" && breakHere(g, s)) sooner(5000);
+    if ((s.phase === "question" || s.phase === "lastcall") && s.deadline) {
+      s.deadline = Math.min(s.deadline, now + (s.phase === "question" ? 3500 : 1500));
+      s.nextAt = Math.min(s.nextAt ?? Infinity, s.deadline + 1500);
+    }
+  }
+  return before !== `${s.nextAt}:${s.deadline}`;
+}
+
+/** Další krok v auto modu, včetně rozstřelu při shodě na stupních vítězů. */
+export function autoNext(g: GameData): GameState | null {
+  if (needsTiebreak(g)) return goTiebreak(g);
+  if (g.state.phase === "lobby" && (!g.teams.length || findProblems(g.rounds).length)) return null;
+  return goNext(g);
+}
+
+function needsTiebreak(g: GameData): boolean {
+  const tie = tieRound(g.rounds);
+  if (!tie || g.state.done.includes(tie.id) || g.state.phase !== "final" || g.state.q !== 0) return false;
+  const top = computeBoard(g).filter((r) => r.rank <= 3).map((r) => r.rank);
+  return new Set(top).size < top.length;
 }
 
 export function goNext(g: GameData): GameState | null {
@@ -160,7 +257,7 @@ const pub = (q: Question): PublicQuestion => ({
   id: q.id, type: q.type, text: q.text, options: q.options, emoji: q.emoji, image: q.image, audio: q.audio, unit: q.unit,
 });
 
-const card = (t: TeamRow) => ({ id: t.id, name: t.name, emoji: t.emoji, color: t.color, members: t.members });
+const card = (t: TeamRow) => ({ id: t.id, name: t.name, emoji: t.emoji, color: t.color, members: t.members, wave: t.wave });
 
 function base(g: GameData): BaseView & { cur: Round | null } {
   const { phase, r, q, seq, deadline, play } = g.state;
@@ -173,6 +270,8 @@ function base(g: GameData): BaseView & { cur: Round | null } {
     round: cur && { id: cur.id, title: cur.title, intro: cur.intro, count: cur.questions.length, tiebreak: !!cur.tiebreak },
     teams: g.teams.map(card),
     board: [],
+    auto: g.state.auto ?? null, nextAt: g.state.nextAt ?? null, held: !!g.state.held, isBreak: breakHere(g, g.state),
+    ready: readyTeams(g), path: list.map((x) => x.title),
     cur,
   };
 }
@@ -223,7 +322,7 @@ export function teamView(g: GameData, team: TeamRow): TeamView {
       const a = g.answers.find((y) => y.team_id === team.id && y.qid === x.id);
       const seen = phase === "board" || (phase === "reveal" && i <= q);
       return {
-        ...pub(x), value: a?.value ?? "", by: a?.by_name ?? "",
+        ...pub(x), value: a?.value ?? "", by: a?.by_name ?? "", sent: !!a?.sent,
         result: seen ? { answer: shownAnswer(x), points: scoreQuestion(g, x).get(team.id)?.points ?? 0 } : null,
       };
     }),
@@ -284,7 +383,6 @@ export function hostView(g: GameData): HostView {
   const i = indexOf(list, g.state);
   const board = computeBoard(g);
   const next = list[i + 1];
-  const top = board.filter((r) => r.rank <= 3).map((r) => r.rank);
   return {
     ...s,
     board,
@@ -293,8 +391,7 @@ export function hostView(g: GameData): HostView {
     marks,
     problems: findProblems(g.rounds),
     hasNext: !!next, hasPrev: i > 0,
-    tie: !!tieRound(g.rounds) && !g.state.done.includes(tieRound(g.rounds)!.id) && new Set(top).size < top.length
-      && g.state.phase === "final" && g.state.q === 0,
+    tie: needsTiebreak(g),
     steps: next ? { label: stepLabel(next, g) } : null,
   };
 }

@@ -1,5 +1,6 @@
 import { HttpError, mutate } from "@/lib/db";
 import { clean, codeOf, type Ctx, handler, requireHost } from "@/lib/http";
+import { settleAfter } from "@/lib/auto";
 import type { QType, Question, Round } from "@/lib/types";
 
 const TYPES: QType[] = ["choice", "bool", "text", "closest"];
@@ -42,6 +43,7 @@ export const PUT = handler(async (req, ctx: Ctx) => {
       throw new HttpError(409, "Kolo, které se právě hraje, nejde smazat.");
     if (cur && !rounds.find((r) => r.id === cur)!.enabled) throw new HttpError(409, "Kolo, které se právě hraje, nejde vypnout.");
     await tx`update games set rounds = ${tx.json(rounds as never)}, rounds_rev = rounds_rev + 1 where code = ${code}`;
+    if (game.state.phase === "lobby") await settleAfter(tx, code, game.state);
     return game.rounds_rev + 1;
   });
   return Response.json({ rev });

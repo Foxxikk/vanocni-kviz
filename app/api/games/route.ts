@@ -8,6 +8,8 @@ const LETTERS = "ABCDEFGHJKLMNPRSTUVXYZ";
 export const POST = handler(async (req) => {
   const body = await req.json().catch(() => ({}));
   const title = clean(body.title, 60) || "Vánoční kvíz";
+  const state = freshState();
+  if (body.auto) state.auto = { expect: Math.min(12, Math.max(1, Math.round(Number(body.expect)) || 4)), pause: 5, voice: true };
   const sql = await db();
   const [{ n }] = await sql`select count(*)::int as n from games where created_at > now() - interval '1 hour'`;
   if (n >= 30) throw new HttpError(429, "Za poslední hodinu vzniklo moc kvízů. Zkuste to za chvíli.");
@@ -15,7 +17,7 @@ export const POST = handler(async (req) => {
   for (let i = 0; i < 6; i++) {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => LETTERS[b % LETTERS.length]).join("");
     const rows = await sql`insert into games (code, title, key_hash, rounds, state)
-      values (${code}, ${title}, ${sha(key)}, ${sql.json(defaultRounds() as never)}, ${sql.json(freshState() as never)})
+      values (${code}, ${title}, ${sha(key)}, ${sql.json(defaultRounds() as never)}, ${sql.json(state as never)})
       on conflict do nothing returning code`;
     if (rows.length) return Response.json({ code, key });
   }

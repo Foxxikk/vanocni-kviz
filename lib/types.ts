@@ -31,6 +31,15 @@ export interface Round {
 
 export type Phase = "lobby" | "intro" | "question" | "lastcall" | "marking" | "reveal" | "board" | "final";
 
+export interface AutoSettings {
+  /** kolik týmů čekáme, než se začne odpočítávat start */
+  expect: number;
+  /** délka přestávky v polovině v minutách, 0 = bez přestávky */
+  pause: number;
+  /** plátno čte otázky nahlas */
+  voice: boolean;
+}
+
 export interface GameState {
   phase: Phase;
   /** id kola */
@@ -42,6 +51,12 @@ export interface GameState {
   play: number;
   /** kola započítaná do průběžného pořadí */
   done: string[];
+  /** hra se posouvá sama, null = řídí ji moderátor */
+  auto?: AutoSettings | null;
+  /** kdy se hra sama posune na další krok */
+  nextAt?: number | null;
+  /** pozastavený auto mod: kolik milisekund zbývalo */
+  held?: { next: number; deadline: number | null } | null;
   /** kola, ve kterých už padla správná odpověď, dál se v nich nedá odpovídat */
   revealed: string[];
 }
@@ -54,6 +69,9 @@ export interface TeamRow {
   secret: string;
   joker: string | null;
   bonus: number;
+  /** seq stavu, ve kterém tým potvrdil, že je připravený */
+  ready: number;
+  wave: number;
   members: string[];
 }
 
@@ -63,6 +81,7 @@ export interface AnswerRow {
   value: string;
   by_name: string;
   override: boolean | null;
+  sent: boolean;
 }
 
 export interface GameData {
@@ -94,6 +113,7 @@ export interface TeamCard {
   emoji: string;
   color: number;
   members: string[];
+  wave: number;
 }
 
 export interface BoardRow {
@@ -126,6 +146,14 @@ export interface BaseView {
   round: { id: string; title: string; intro: string; count: number; tiebreak: boolean } | null;
   teams: TeamCard[];
   board: BoardRow[];
+  auto: AutoSettings | null;
+  nextAt: number | null;
+  held: boolean;
+  isBreak: boolean;
+  /** týmy, které potvrdily připravenost nebo odeslaly odpověď */
+  ready: string[];
+  /** názvy kol pro mapu večera */
+  path: string[];
 }
 
 export interface ScreenView extends BaseView {
@@ -144,6 +172,7 @@ export interface TeamView extends BaseView {
   questions: (PublicQuestion & {
     value: string;
     by: string;
+    sent: boolean;
     result: { answer: string; points: number } | null;
   })[];
   revealIndex: number | null;

@@ -4,11 +4,11 @@
 
 ## Shrnutí a cíle
 
-Vánoční kvíz je hospodský kvíz do obýváku: otázky běží na televizi, týmy odpovídají z telefonu přes QR kód a jeden člověk moderuje. Hotový musí být do Štědrého dne.
+Vánoční kvíz je hospodský kvíz do obýváku: otázky běží na televizi, týmy odpovídají z telefonu přes QR kód a hru řídí moderátor, nebo běží sama. Hotový musí být do Štědrého dne.
 
 - Zahraje si 20 až 30 lidí v 5 až 8 týmech, aplikace unese 12 týmů.
 - Od naskenování kódu ke hře to trvá do minuty, bez instalace a bez registrace.
-- Celý večer zvládne jeden moderátor jedním tlačítkem.
+- Celý večer zvládne jeden moderátor jedním tlačítkem, nebo se hra v auto modu obejde bez něj.
 - Zapojí se i hráč, který telefon nemá nebo nechce.
 
 ## Kdo hraje a na čem
@@ -33,6 +33,27 @@ Celý tým sdílí jeden odpovědní list. Co napíše jeden, vidí ostatní.
 7. **Pořadí.** Loďky doplují na nové pozice. Po posledním kole se vynechá, aby zbylo napětí.
 8. **Vyhlášení.** Třetí, druhé a první místo, při shodě bodů rozhodne rozstřel.
 
+## Auto mod
+
+V auto modu hraje opravdu každý, čas, body i čtení otázek obstará televize.
+
+- **Start:** odpočet 90 s začne, jakmile se připojí nastavený počet týmů. Když všichni potvrdí, že jsou připravení, zkrátí se na 10 s.
+- **Časovače:** každý krok má svůj čas, otázka ho dostane víc podle délky textu.
+- **Nečeká se zbytečně:** jakmile odpoví všechny týmy, jede se za pár vteřin dál.
+- **Hlasatel:** televize čte otázky, odpovědi i vyhlášení českým hlasem, který je v počítači.
+- **Přestávka:** v polovině večera, výchozích 5 minut, končí dřív, když jsou všichni zpátky.
+- **Rozstřel:** při shodě na stupních vítězů se spustí sám.
+- **Zásah:** pauza, přeskočení a převzetí řízení jsou kdykoli po ruce. Správné odpovědi zůstávají zakryté, aby mohl hrát i ten, kdo hru spustil.
+
+## Vzhled
+
+Kvíz vypadá jako hra: noční jezero s perníkovou vesničkou ve 3D, týmy jsou ořechové loďky s perníkovou posádkou.
+
+- Každý připojený hráč přidá na loďku panáčka. Svíčka se rozsvítí, když tým odpoví, a při správné odpovědi loďka vyskočí.
+- Čtyři možnosti mají na televizi i na telefonu stejnou barvu a tvar.
+- Na telefonu je na každé obrazovce jedna věc k udělání a jedno velké tlačítko.
+- Slabší počítač si sám ubere detaily. Kde 3D nejde, ukáže se obrázek vesničky.
+
 ## Pravidla a bodování
 
 - Správná odpověď je za 1 bod.
@@ -46,6 +67,7 @@ Celý tým sdílí jeden odpovědní list. Co napíše jeden, vidí ostatní.
 
 - **Plátno:** připojení přes QR, otázky, časomíra, hudba, odhalení, závod loděk, vyhlášení
 - **Telefon:** založení týmu, připojení přes QR týmu, odpovídání, žolík, výsledky, práce při výpadku signálu
+- **Auto mod:** hra bez moderátora podle počtu týmů a časovačů
 - **Moderátor:** posun hry i o krok zpět, uznávání odpovědí, bonusy, čas navíc, zadání odpovědi za tým bez telefonu, návrat na začátek po zkoušce
 - **Editor:** kola a otázky čtyř typů (výběr, psaná odpověď, pravda a lež, odhad), fotky, emoji, vlastní zvuk, vypnutí kola
 - **Tisk:** plakát s QR, kartičky na stoly, papírové odpovědní listy
@@ -72,6 +94,7 @@ Rodinné kolo je připravená kostra, odpovědi zná jen rodina. Hrají v něm i
 - Next.js na Vercelu, databáze Postgres (Neon) ve Frankfurtu.
 - Telefony se ptají na změnu zhruba jednou za vteřinu a data dostanou, jen když se něco změnilo.
 - Pravidla i termíny hlídá server. Správná odpověď neodejde na telefon ani na plátno dřív než při odhalení.
+- Auto mod nemá proces na pozadí. Hodiny jsou v databázi a krok provede první zařízení, které se po termínu zeptá, vždy jen jednou.
 - Moderátor se nepřihlašuje, řídí hru přes tajný odkaz. Kdo ho má, vidí odpovědi.
 - Neukládají se žádné osobní údaje kromě přezdívky a nahraných fotek.
 
