@@ -19,6 +19,8 @@ Rodinný pubquiz pro 20 až 30 lidí. Otázky běží na televizi, týmy odpoví
 4. Hráči naskenují QR. První u stolu založí tým, další se přidají.
 5. S moderátorem se jde dál jedním velkým tlačítkem dole, na počítači i mezerníkem. V auto modu nastavte počet týmů a hra se rozjede sama.
 
+Na plátně funguje klávesnice: mezerník pauza, šipky dopředu a zpět. Celou hru si projdete z úvodu tlačítkem **Vyzkoušet nanečisto s roboty**.
+
 Zkouška nanečisto se vrátí v záložce Týmy tlačítkem **Vrátit kvíz na začátek**.
 
 ## Hlas moderátorky

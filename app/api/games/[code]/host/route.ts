@@ -1,7 +1,7 @@
 import { HttpError, mutate } from "@/lib/db";
 import { clean, codeOf, type Ctx, handler, requireHost, token } from "@/lib/http";
 import { compose, settleAfter } from "@/lib/auto";
-import { findProblems, freshState, goNext, goPrev, goTiebreak, MAX_TEAMS, schedule } from "@/lib/game";
+import { findProblems, freshState, goNext, goPrev, goTiebreak, fitRounds, MAX_TEAMS, schedule } from "@/lib/game";
 import { voiceId } from "@/lib/hlas";
 import { EMOJI } from "@/lib/teams";
 import type { GameState } from "@/lib/types";
@@ -53,6 +53,13 @@ export const POST = handler(async (req, ctx: Ctx) => {
         await save({ ...game.state, deadline: deadline ? later(deadline) : null, nextAt: nextAt ? later(nextAt) : null });
         return;
       }
+      case "length":
+        if (game.state.phase !== "lobby") throw new HttpError(409, "Tohle jde měnit jen před začátkem.");
+        await save({ ...game.state, limit: [3, 5].includes(b.limit) ? b.limit : 0 });
+        return;
+      case "pace":
+        await save({ ...game.state, pace: [0.7, 1.4].includes(b.pace) ? b.pace : 1 });
+        return;
       case "longer": {
         // delší přestávka
         const { nextAt } = game.state;
@@ -148,11 +155,11 @@ export const POST = handler(async (req, ctx: Ctx) => {
         if (b.teams) await tx`delete from teams where code = ${code}`;
         else await tx`update teams set bonus = 0, ready = 0 where code = ${code}`;
         // kolo z vět hráčů se před dalším startem složí znovu
-        if (game.rounds.some((r) => r.generated && r.questions.length)) {
-          const rounds = game.rounds.map((r) => (r.generated ? { ...r, questions: [] } : r));
+        if (game.rounds.some((r) => r.spare || (r.generated && r.questions.length))) {
+          const rounds = fitRounds(game.rounds, 0).map((r) => (r.generated ? { ...r, questions: [] } : r));
           await tx`update games set rounds = ${tx.json(rounds as never)}, rounds_rev = rounds_rev + 1 where code = ${code}`;
         }
-        await save({ ...freshState(), seq: game.state.seq + 1, auto: game.state.auto ?? null });
+        await save({ ...freshState(), seq: game.state.seq + 1, auto: game.state.auto ?? null, limit: game.state.limit, pace: game.state.pace });
         return;
       default:
         throw new HttpError(400, "Neznámý příkaz.");

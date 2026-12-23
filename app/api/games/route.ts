@@ -10,6 +10,7 @@ export const POST = handler(async (req) => {
   const title = clean(body.title, 60) || DEFAULT_TITLE;
   const state = freshState();
   if (body.auto) state.auto = { expect: Math.min(12, Math.max(1, Math.round(Number(body.expect)) || 4)), pause: 5, voice: true };
+  if (body.trial) Object.assign(state, { limit: 3, pace: 0.7, auto: { expect: 4, pause: 1, voice: true } });
   const sql = await db();
   const [{ n }] = await sql`select count(*)::int as n from games where created_at > now() - interval '1 hour'`;
   if (n >= 30) throw new HttpError(429, "Za poslední hodinu vzniklo moc kvízů. Zkuste to za chvíli.");

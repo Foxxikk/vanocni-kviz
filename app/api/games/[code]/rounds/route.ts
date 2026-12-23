@@ -34,9 +34,11 @@ function parse(input: unknown): Round[] {
 export const PUT = handler(async (req, ctx: Ctx) => {
   const code = await codeOf(ctx);
   const body = await req.json().catch(() => ({}));
-  const rounds = parse(body.rounds);
+  const parsed = parse(body.rounds);
   const rev = await mutate(code, async (tx, game) => {
     requireHost(req, game);
+    // odložené otázky editor nevidí, úprava kola je nesmí zahodit
+    const rounds = parsed.map((r) => ({ ...r, spare: game.rounds.find((x) => x.id === r.id)?.spare }));
     if (body.rev !== game.rounds_rev) throw new HttpError(409, "Otázky mezitím upravil někdo jiný. Načtěte je znovu.");
     const cur = game.state.r;
     if (cur && !rounds.some((r) => r.id === cur && r.questions.length > (game.state.phase === "question" || game.state.phase === "reveal" ? game.state.q : 0)))

@@ -14,6 +14,15 @@ export const freshState = (): GameState => ({
 export const mainRounds = (rounds: Round[]) => rounds.filter((r) => r.enabled && !r.tiebreak && r.questions.length > 0);
 export const tieRound = (rounds: Round[]) => rounds.find((r) => r.tiebreak && r.enabled && r.questions.length > 0) ?? null;
 
+/** Vrátí odložené otázky a znovu zkrátí kola na zvolenou délku. */
+export function fitRounds(rounds: Round[], limit: number): Round[] {
+  return rounds.map((r) => {
+    const all = [...r.questions, ...(r.spare ?? [])];
+    if (r.tiebreak || !limit || all.length <= limit) return { ...r, questions: all, spare: undefined };
+    return { ...r, questions: all.slice(0, limit), spare: all.slice(limit) };
+  });
+}
+
 type Step = { phase: Phase; r: string | null; q: number };
 
 /** Po posledním kole se pořadí neukazuje, aby zbylo napětí na vyhlášení. */
@@ -48,7 +57,7 @@ function enter(g: GameData, step: Step): GameState {
   const s = g.state;
   const next: GameState = { ...s, ...step, seq: s.seq + 1, at: Date.now(), deadline: null, play: 0, done: [...s.done], revealed: [...s.revealed] };
   const round = g.rounds.find((r) => r.id === step.r);
-  if (step.phase === "question" && round && round.seconds > 0) next.deadline = Date.now() + round.seconds * 1000;
+  if (step.phase === "question" && round && round.seconds > 0) next.deadline = Date.now() + round.seconds * (s.pace ?? 1) * 1000;
   if (step.phase === "lastcall") next.deadline = Date.now() + LASTCALL_SECONDS * 1000;
   if (step.phase === "reveal" && step.r && !next.revealed.includes(step.r)) next.revealed.push(step.r);
   if (step.r && (step.phase === "board" || (round?.tiebreak && step.phase === "reveal")) && !next.done.includes(step.r)) next.done.push(step.r);
@@ -83,7 +92,7 @@ export function schedule(g: GameData, s: GameState) {
       s.nextAt = now + 9000 + readMs(round?.title, round?.intro);
       return;
     case "question":
-      s.deadline = now + (round?.seconds || 45) * 1000 + (q?.audio ? 0 : readMs(q?.text, ...(q?.type === "choice" ? q.options ?? [] : [])));
+      s.deadline = now + (round?.seconds || 45) * (s.pace ?? 1) * 1000 + (q?.audio ? 0 : readMs(q?.text, ...(q?.type === "choice" ? q.options ?? [] : [])));
       s.nextAt = s.deadline + 1500;
       if (q?.audio) s.play = 1;
       return;
@@ -441,6 +450,7 @@ export function hostView(g: GameData): HostView {
   return {
     ...s,
     board,
+    limit: g.state.limit ?? 0, pace: g.state.pace ?? 1,
     rounds: g.rounds, roundsRev: g.rounds_rev,
     hostTeams: g.teams.map((t) => ({ ...card(t), bonus: t.bonus })),
     marks,

@@ -133,8 +133,9 @@ function Harbor({ view, send, busy, offset, code, hostKey, openQuestions }: { vi
   useEffect(() => hush, []);
   const auto = view.auto;
   const set = (p: Partial<NonNullable<HostView["auto"]>>) => send("auto", { on: true, expect: 4, pause: 5, voice: true, ...auto, ...p });
-  const total = view.rounds.filter((r) => r.enabled && !r.tiebreak).reduce((s, r) => s + r.questions.length, 0);
+  const total = view.rounds.filter((r) => r.enabled && !r.tiebreak).reduce((s, r) => s + Math.min(view.limit || 99, r.questions.length), 0);
   const flexible = view.rounds.flatMap((r) => (r.enabled ? r.questions : [])).filter((q) => q.accept && (q.options?.length ?? 0) > 1);
+  const minutes = estimate(view);
   const typing = flexible.some((q) => q.type === "text");
   const steps = [
     { ok: opened, title: "Otevřete plátno na televizi", body: <><p>Notebook připojte k televizi a na plátně klepněte na Spustit plátno.</p><a className="btn red" href={`/platno/${code}`} target="_blank" rel="noreferrer" onClick={() => setOpened(true)}>Otevřít plátno</a></> },
@@ -179,11 +180,41 @@ function Harbor({ view, send, busy, offset, code, hostKey, openQuestions }: { vi
         )}
         <div className="auto-set">
           <h2>Jak se bude hrát?</h2>
+          <Choice label="Délka večera" value={view.limit} set={(limit) => send("length", { limit })} disabled={busy} options={[[3, "Krátký", "3 otázky z kola"], [5, "Střední", "5 otázek z kola"], [0, "Celý", "všechny otázky"]]} />
+          <p className="hint"><b>Vyjde to asi na {duration(minutes)}.</b> Když začnete teď, skončíte kolem {new Date(Date.now() + minutes * 60000).toLocaleTimeString("cs-CZ", { hour: "numeric", minute: "2-digit" })}.</p>
+          <Choice label="Tempo" value={view.pace} set={(pace) => send("pace", { pace })} disabled={busy} options={[[1.4, "Klidné", "víc času"], [1, "Běžné", "akorát"], [0.7, "Svižné", "míň času"]]} />
           <label className="check"><input type="checkbox" checked={typing} disabled={busy} onChange={(e) => send("typing", { on: e.target.checked })} /><span>Psané odpovědi<small>U {flexible.length} otázek hráči píšou místo výběru z A až D. Těžší, ale zábavnější.</small></span></label>
           <label className="check"><input type="checkbox" checked={view.noteCount !== null} disabled={busy} onChange={(e) => send("personal", { on: e.target.checked })} /><span>Kolo Kdo to napsal?<small>Každý před startem napíše na telefonu větu o sobě a ostatní hádají autora.</small></span></label>
         </div>
         <HostLink code={code} hostKey={hostKey} />
       </section>
+    </div>
+  );
+}
+
+/** Odhad délky v minutách podle čtení nahlas a obvyklého přemýšlení. */
+function estimate(v: HostView): number {
+  const read = (...t: (string | undefined)[]) => t.join(" ").length / 11;
+  let s = 90;
+  const rounds = v.rounds.filter((r) => r.enabled && !r.tiebreak && (r.questions.length || r.generated));
+  for (const r of rounds) {
+    const qs = r.questions.slice(0, v.limit || undefined);
+    const n = qs.length || Math.min(v.limit || 8, 8);
+    s += 75 + n * 30 * v.pace + n * 9;
+    for (const q of qs) s += read(q.text, ...(q.options ?? []), q.answer, q.note);
+  }
+  if (!v.auto) s *= 1.25;
+  return Math.round((s / 60 + (v.auto && rounds.length >= 3 ? v.auto.pause : 0)) / 5) * 5;
+}
+const duration = (m: number) => (m < 60 ? `${m} minut` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
+
+function Choice({ label, value, options, set, disabled }: { label: string; value: number; options: [number, string, string][]; set: (v: number) => void; disabled: boolean }) {
+  return (
+    <div>
+      <b>{label}</b>
+      <div className="voices" role="group" aria-label={label}>
+        {options.map(([v, name, note]) => <button key={v} aria-pressed={value === v} disabled={disabled} onClick={() => value !== v && set(v)}><b>{name}</b><span>{note}</span></button>)}
+      </div>
     </div>
   );
 }

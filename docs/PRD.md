@@ -78,6 +78,9 @@ Otázky a body mají přednost. Perníková vesnička ve 3D zůstává na úvod,
 - **Přestávka:** kód pro opozdilce a prodloužení o 2 minuty
 - **Větší písmo** na telefonu
 - **Obrázek s výsledkem** k poslání do rodinného chatu
+- **Délka večera** (3, 5 nebo všechny otázky z kola) s odhadem, kdy se skončí, a **tempo** na tři stupně
+- **Zkouška s roboty** z úvodní stránky
+- **Klávesy na plátně:** mezerník pauza, šipky dopředu a zpět
 - **Diplomy:** po vyhlášení se dají vytisknout pro každý tým
 - **Telefon:** založení týmu, připojení přes QR týmu, odpovídání, výsledky se shrnutím týmu, práce při výpadku signálu
 - **Auto mod:** hra bez moderátora podle počtu týmů a časovačů

@@ -4,6 +4,7 @@ import { Letter, Ring } from "@/components/Game";
 import { Qr } from "@/components/Qr";
 import { Stage } from "@/components/Stage";
 import { api, nb, points, store, teamsWord, useGame, useLeft, useWakeLock } from "@/lib/client";
+import { isTrial, runBots } from "@/lib/bots";
 import { DEFAULT_VOICE, LINES, script } from "@/lib/hlas";
 import { playTrack, sfx, startCarols, stopAudio, stopCarols, unlockAudio } from "@/lib/sound";
 import { COLORS } from "@/lib/teams";
@@ -40,6 +41,15 @@ export default function Screen({ code }: { code: string }) {
   }, []);
   useWakeLock(started);
   useEffect(() => setKey(store.get(`kviz:klic:${code}`)), [code]);
+
+  const latest = useRef<ScreenView | null>(null);
+  latest.current = view;
+  const [trial, setTrial] = useState(false);
+  useEffect(() => {
+    if (!isTrial(code)) return;
+    setTrial(true);
+    return runBots(code, () => latest.current);
+  }, [code]);
 
   const stage = view ? `${view.phase}:${view.round?.id}:${view.q}` : "";
   const voice = view?.auto?.voice && started ? view.auto.speaker ?? DEFAULT_VOICE : "";
@@ -110,6 +120,23 @@ export default function Screen({ code }: { code: string }) {
     refresh();
   }, [code, headers, refresh]);
 
+  // klávesnice i dálkové ovládání k prezentacím
+  useEffect(() => {
+    if (!key || !started) return;
+    const onKey = (e: KeyboardEvent) => {
+      const v = latest.current;
+      if (!v || v.phase === "lobby" || e.repeat || e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest("a, button")) return;
+      const over = v.phase === "final" && v.shownRanks.includes(1);
+      if (e.key === " " && v.auto && !over) send(v.held ? "resume" : "hold");
+      else if (!over && ["ArrowRight", "PageDown", " "].includes(e.key)) send("next", v.seq);
+      else if (["ArrowLeft", "PageUp"].includes(e.key)) send("prev", v.seq);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [key, started, send]);
+
   if (!view) return <main className="tv"><p className="tv-msg">{error ? error.message : "Připravuji plátno…"}</p></main>;
 
   const url = `${location.origin}/k/${code}`;
@@ -129,7 +156,7 @@ export default function Screen({ code }: { code: string }) {
         )}
         {left !== null && !view.held && <Ring left={left} total={total.current} />}
 
-        {view.phase === "lobby" && <Lobby view={view} url={url} site={site} next={next} start={view.auto && key && started && count ? () => send("next", view.seq) : null} />}
+        {view.phase === "lobby" && <Lobby view={view} url={url} site={site} trial={trial} next={next} start={view.auto && key && started && count ? () => send("next", view.seq) : null} />}
 
         {view.phase === "intro" && view.round && (
           <section className="intro">
@@ -166,7 +193,7 @@ export default function Screen({ code }: { code: string }) {
         <button className="tv-music" aria-pressed={music} onClick={() => { store.set("kviz:hudba", music ? "0" : "1"); setMusic(!music); }}>{music ? "Vypnout koledy" : "Pustit koledy"}</button>
       )}
       {key && view.phase !== "lobby" && (
-        <nav className="tv-ctl" aria-label="Ovládání hry">
+        <nav className="tv-ctl" aria-label="Ovládání hry" onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>
           {over ? (
             <>
               <a href={`/diplom/${code}`} target="_blank" rel="noreferrer">Diplomy</a>
@@ -204,7 +231,7 @@ export default function Screen({ code }: { code: string }) {
   );
 }
 
-function Lobby({ view, url, site, next, start }: { view: ScreenView; url: string; site: string; next: number | null; start: (() => void) | null }) {
+function Lobby({ view, url, site, trial, next, start }: { trial: boolean; view: ScreenView; url: string; site: string; next: number | null; start: (() => void) | null }) {
   const n = view.teams.length, missing = (view.auto?.expect ?? 0) - n;
   const status = !view.auto
     ? n ? "Až budou všichni připojení, moderátor odstartuje." : "Který tým bude první?"
@@ -220,7 +247,7 @@ function Lobby({ view, url, site, next, start }: { view: ScreenView; url: string
       </div>
       <div className="lobby-main">
         <h1 className="logo">{nb(view.title)}</h1>
-        <p className="join-how">{nb("Naskenujte kód telefonem a založte tým.")}</p>
+        <p className="join-how">{nb(trial ? "Zkouška s roboty. Přidejte se telefonem, nebo začněte hned." : "Naskenujte kód telefonem a založte tým.")}</p>
         <p className="status">{status}{next !== null && <b>Start za {Math.ceil(next)} s</b>}{start && <button className="tv-now" onClick={start}>Začít hned</button>}</p>
         {!!view.noteCount && <p className="status small">Do kola Kdo to napsal? přispělo {view.noteCount} z {view.teams.reduce((s, t) => s + t.members.length, 0)} lidí.</p>}
       </div>

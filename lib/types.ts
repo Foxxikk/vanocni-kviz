@@ -28,6 +28,8 @@ export interface Round {
   tiebreak?: boolean;
   /** otázky vzniknou na startu z toho, co hráči napsali do telefonu */
   generated?: boolean;
+  /** otázky odložené zkrácením večera, návrat na začátek je vrátí */
+  spare?: Question[];
   questions: Question[];
 }
 
@@ -57,6 +59,10 @@ export interface GameState {
   play: number;
   /** kola započítaná do průběžného pořadí */
   done: string[];
+  /** nejvýš tolik otázek z každého kola, 0 = všechny */
+  limit?: number;
+  /** násobek času na otázky */
+  pace?: number;
   /** hra se posouvá sama, null = řídí ji moderátor */
   auto?: AutoSettings | null;
   /** kdy se hra sama posune na další krok */
@@ -234,6 +240,8 @@ export interface TeamView extends BaseView {
 export interface HostView extends ScreenView {
   rounds: Round[];
   roundsRev: number;
+  limit: number;
+  pace: number;
   hostTeams: (TeamCard & { bonus: number })[];
   marks: Record<string, { teamId: string; value: string; by: string; auto: boolean; ok: boolean; points: number; override: boolean | null }[]>;
   problems: string[];

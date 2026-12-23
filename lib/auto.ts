@@ -1,5 +1,5 @@
 import { currentVersion, fetchGame, mutate, type Pulse, type Tx } from "./db";
-import { autoNext, settle } from "./game";
+import { autoNext, fitRounds, settle } from "./game";
 import { composeRounds } from "./notes";
 import type { GameData, GameState } from "./types";
 
@@ -12,10 +12,10 @@ export async function settleAfter(tx: Tx, code: string, state: GameState) {
   if (game && settle(game, game.state)) await saveState(tx, code, game.state);
 }
 
-/** Před odchodem z přístavu složí kolo z vět hráčů. Upraví i předanou hru. Volat uvnitř mutate. */
+/** Před odchodem z přístavu složí kolo z vět hráčů a zkrátí večer na zvolenou délku. Upraví i předanou hru. Volat uvnitř mutate. */
 export async function compose(tx: Tx, game: GameData) {
-  const rounds = composeRounds(game);
-  if (!rounds) return;
+  const rounds = fitRounds(composeRounds(game) ?? game.rounds, game.state.limit ?? 0);
+  if (JSON.stringify(rounds) === JSON.stringify(game.rounds)) return;
   game.rounds = rounds;
   await tx`update games set rounds = ${tx.json(rounds as never)}, rounds_rev = rounds_rev + 1 where code = ${game.code}`;
 }

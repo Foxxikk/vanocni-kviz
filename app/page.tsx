@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BoatPic } from "@/components/Game";
+import { markTrial } from "@/lib/bots";
 import { api, store } from "@/lib/client";
 
 export default function Home() {
@@ -20,6 +21,20 @@ export default function Home() {
       store.set(`kviz:klic:${g.code}`, g.key);
       store.set("kviz:posledni", g.code);
       router.push(`/moderator/${g.code}#k=${g.key}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy("");
+    }
+  }
+
+  async function tryOut() {
+    setBusy("trial");
+    setError("");
+    try {
+      const g = await api<{ code: string; key: string }>("/api/games", { json: { trial: true } });
+      store.set(`kviz:klic:${g.code}`, g.key);
+      markTrial(g.code);
+      router.push(`/platno/${g.code}`);
     } catch (e) {
       setError((e as Error).message);
       setBusy("");
@@ -57,6 +72,7 @@ export default function Home() {
             <span>Jeden z vás čte otázky a posouvá hru vlastním tempem.</span>
           </button>
         </div>
+        <button className="try" onClick={tryOut} disabled={!!busy}>Vyzkoušet nanečisto s roboty</button>
         {mine && <a href={`/moderator/${mine}`}>Pokračovat v kvízu {mine}</a>}
       </section>
       {error && <p className="err note-bar" role="alert">{error}</p>}
