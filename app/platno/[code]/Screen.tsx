@@ -122,7 +122,7 @@ export default function Screen({ code }: { code: string }) {
             )}
           </header>
         )}
-        {view.phase !== "lobby" && <p className="tv-code">Přidat se: {nice}</p>}
+        {view.phase !== "lobby" && <p className="tv-code">{nice.split("/")[0]} <b>{view.code}</b></p>}
         {left !== null && !view.held && <Ring left={left} total={total.current} />}
 
         {view.phase === "lobby" && <Lobby view={view} url={url} nice={nice} next={next} start={view.auto && key && started && count ? () => send("next", view.seq) : null} />}
@@ -214,7 +214,8 @@ function Lobby({ view, url, nice, next, start }: { view: ScreenView; url: string
     <section className="lobby">
       <div className="qr-card panel">
         <Qr value={url} label={`QR kód pro připojení do hry ${view.code}`} />
-        <p>{nice}</p>
+        <p>{nice.split("/")[0]}</p>
+        <b>{view.code}</b>
       </div>
       <div className="lobby-main">
         <h1 className="logo">{view.title}</h1>

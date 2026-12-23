@@ -344,7 +344,7 @@ export class World {
       this.aimPos.set(0, 5.6, 19); this.aimLook.set(0, 3.7, -8);
       all.forEach((x, i) => { x.target.set((i - (n - 1) / 2) * Math.min(3, 17 / n), 0, 2 - (i % 2) * 2.4); x.scale = 0.9; x.yaw = 0.25; });
     } else if (this.shot === "lobby") {
-      this.aimPos.set(0, 6.4, 21); this.aimLook.set(0, 1.9, -6);
+      this.aimPos.set(0, 6.4, 21); this.aimLook.set(0, 1.5, -6);
       const z = 3.6, step = Math.min(4.2, (wide(21 - z) * 0.95) / n);
       all.forEach((x, i) => { const c = i - (n - 1) / 2; x.target.set(c * step, 0, z - (n > 5 ? (i % 2) * 0.7 : 0)); x.scale = Math.min(1.05, step / 2.9); x.yaw = (-c / n) * 0.5; });
     } else if (this.shot === "harbor") {

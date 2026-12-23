@@ -9,6 +9,7 @@
 .tag { position: absolute; left: 0; top: 0; width: max-content; max-width: max(var(--w, 12vw), calc(var(--u) * 7.5)); text-align: center; line-height: 1.02; display: flex; flex-direction: column; align-items: center; will-change: transform; font-size: calc(var(--u) * 1.7); }
 .tag > b { background: rgba(8, 22, 58, .86); border-bottom: calc(var(--u) * .28) solid var(--c); border-radius: calc(var(--u) * .6); padding: .22em .6em .16em; font-weight: 700; }
 .tag small { margin-top: .2em; font-size: .86em; font-weight: 600; background: rgba(8, 22, 58, .72); padding: .1em .5em; border-radius: .4em; overflow-wrap: anywhere; }
+.shot-lobby .tag small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tag .ok { background: var(--zelena); }
 .tag .no { background: #7c2433; }
 .tag em { position: absolute; bottom: 105%; right: 0; font: 400 calc(var(--u) * 3.6)/1 var(--display); color: var(--zlata); text-shadow: 0 .06em 0 #7a4a00, 0 .12em .2em #000; font-style: normal; animation: rise .6s cubic-bezier(.2, 1.6, .4, 1) both; }
@@ -31,8 +32,10 @@
 .tv-ui > .ring { position: absolute; z-index: 3; right: calc(var(--u) * 2.2); top: calc(var(--u) * 1.2); width: calc(var(--u) * 9.4); filter: drop-shadow(0 .3vw 0 rgba(8, 22, 58, .7)); }
 
 .lobby { position: absolute; inset: calc(var(--u) * 2.4) calc(var(--u) * 4) auto; display: flex; gap: calc(var(--u) * 4); align-items: center; }
-.qr-card { width: calc(var(--u) * 25); flex: none; padding: calc(var(--u) * .7); text-align: center; }
-.qr-card p { font-weight: 700; font-size: calc(var(--u) * 1.42); padding-top: .35em; white-space: nowrap; }
+.qr-card { width: calc(var(--u) * 24); flex: none; padding: calc(var(--u) * .7); text-align: center; }
+.qr-card p { font-weight: 700; font-size: calc(var(--u) * 1.4); padding-top: .3em; white-space: nowrap; }
+.qr-card b { display: block; font: 400 calc(var(--u) * 3)/1 var(--display); letter-spacing: .1em; color: var(--zlata); }
+.tv-code b { font: 400 1.15em/1 var(--display); letter-spacing: .06em; color: var(--zlata); margin-left: .3em; }
 .lobby-main { flex: 1; }
 .lobby .logo { font-size: calc(var(--u) * 7.9); }
 .how { display: flex; gap: calc(var(--u) * 1.4); margin: calc(var(--u) * 2.8) 0 calc(var(--u) * 1.8); }
