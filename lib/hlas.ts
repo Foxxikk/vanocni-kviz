@@ -5,11 +5,10 @@ import type { Phase, QType } from "./types";
  * otázka nahrávku nemá a přečte si ji každý sám. Nahrávky vyrábí scripts/hlas (viz README).
  */
 export const VOICES = [
-  { id: "ema", name: "Ema" },
   { id: "klara", name: "Klára" },
   { id: "tereza", name: "Tereza" },
 ] as const;
-export const DEFAULT_VOICE = VOICES[0].id;
+export const DEFAULT_VOICE: string = "klara";
 export const voiceId = (v: unknown): string => VOICES.find((x) => x.id === v)?.id ?? DEFAULT_VOICE;
 
 export function clipKey(text: string): string {
