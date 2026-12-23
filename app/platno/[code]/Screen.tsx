@@ -188,9 +188,9 @@ export default function Screen({ code }: { code: string }) {
       {!started && (
         <button
           className="tv-start"
-          onClick={async () => {
-            await unlockAudio();
-            sfx.fanfare();
+          onClick={() => {
+            // na zvuk se nečeká, kdyby ho prohlížeč nepustil, hra běží dál potichu
+            unlockAudio().then(sfx.fanfare);
             document.documentElement.requestFullscreen?.().catch(() => {});
             setStarted(true);
           }}
