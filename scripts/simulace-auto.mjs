@@ -26,7 +26,7 @@ v = await host();
 ok(v.nextAt - v.now <= 10000, `všichni připravení: start za ${Math.round((v.nextAt - v.now) / 1000)} s`);
 const log = [], t0 = Date.now();
 let last = "", held = false, tie = false;
-while (Date.now() - t0 < 400000) {
+while (Date.now() - t0 < 560000) {
   // hodiny pohánějí jen dotazy telefonů a plátna, víc najednou schválně závodí o stejný krok
   const all = await Promise.all([call(`${G}?role=screen`), ...teams.map((t) => call(`${G}?role=team`, { headers: t.h }))]);
   if (all.some((r) => r.s >= 500)) ok(false, "chyba serveru");
