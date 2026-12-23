@@ -121,7 +121,7 @@ export function readyTeams(g: GameData, s: GameState = g.state): string[] {
     .map((t) => t.id);
 }
 
-/** Kdy moderátorka nejspíš domluví. Dřív se dál nejde, ať jí hra neskáče do řeči. */
+/** Kdy hlas nejspíš domluví. Dřív se dál nejde, ať mu hra neskáče do řeči. */
 function talkEnds(g: GameData, s: GameState): number {
   if (!s.auto?.voice || !s.at) return 0;
   const { cur, ...view } = base({ ...g, state: s });

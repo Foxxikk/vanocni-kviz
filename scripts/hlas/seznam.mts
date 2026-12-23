@@ -1,4 +1,4 @@
-// Vypíše všechny texty, které má moderátorka umět: node --experimental-strip-types scripts/hlas/seznam.mts > seznam.json
+// Vypíše všechny texty, které má hlas umět: node --experimental-strip-types scripts/hlas/seznam.mts > seznam.json
 import { registerHooks } from "node:module";
 registerHooks({ resolve: (s, c, n) => n(s.startsWith("./") && !/\.\w+$/.test(s) ? `${s}.ts` : s, c) });
 const { LINES, QUIPS, MAX_SPOKEN_POINTS, MAX_SPOKEN_ROUND, clipKey } = await import("../../lib/hlas.ts");

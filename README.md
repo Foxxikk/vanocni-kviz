@@ -23,9 +23,9 @@ Na plátně funguje klávesnice: mezerník pauza, šipky dopředu a zpět. Celou
 
 Zkouška nanečisto se vrátí v záložce Týmy tlačítkem **Vrátit kvíz na začátek**.
 
-## Hlas moderátorky
+## Kdo čte otázky
 
-Nahrávky jsou hotové v `public/hlas`, kvíz žádnou službu nevolá. Upravená nebo nová otázka nahrávku nemá, zobrazí se jen jako text. Hlášky podle dění ve hře jsou v `lib/hlas.ts` (QUIPS). Dohrát chybějící věty umí `scripts/hlas/nahraj.py` (návod je v souboru), výslovnost čísel a cizích jmen je v `scripts/hlas/vyslovnost.json`. Ema pochází z modelu OmniVoice (CC BY-NC, jen pro nekomerční použití), Klára a Tereza ze Supertonic 3 (OpenRAIL).
+Nahrávky jsou hotové v `public/hlas`, kvíz žádnou službu nevolá. Upravená nebo nová otázka nahrávku nemá, zobrazí se jen jako text. Hlášky podle dění ve hře jsou v `lib/hlas.ts` (QUIPS). Dohrát chybějící věty umí `scripts/hlas/nahraj.py` (návod je v souboru), výslovnost čísel a cizích jmen je v `scripts/hlas/vyslovnost.json`. Děda je namluvený v ElevenLabs (vlastní kopie hlasu, model Eleven v4), Klára a Tereza ze Supertonic 3 (OpenRAIL).
 
 ## Vývoj
 

@@ -1,14 +1,16 @@
 import type { Phase, QType } from "./types";
 
 /**
- * Moderátorka čte hotové nahrávky z public/hlas/<hlas>/<klíč>.mp3. Klíč je otisk textu, takže upravená
+ * Televize čte hotové nahrávky z public/hlas/<hlas>/<klíč>.mp3. Klíč je otisk textu, takže upravená
  * otázka nahrávku nemá a přečte si ji každý sám. Nahrávky vyrábí scripts/hlas (viz README).
  */
 export const VOICES = [
-  { id: "klara", name: "Klára" },
+  { id: "deda", name: "Děda" },
+  { id: "klara2", name: "Klára" },
   { id: "tereza", name: "Tereza" },
 ] as const;
-export const DEFAULT_VOICE: string = "klara";
+export const DEFAULT_VOICE: string = "deda";
+/** Neznámý nebo zrušený hlas znamená výchozí. Klára se dřív jmenovala "klara" a kvízy ji měly uloženou jen jako výchozí. */
 export const voiceId = (v: unknown): string => VOICES.find((x) => x.id === v)?.id ?? DEFAULT_VOICE;
 
 export function clipKey(text: string): string {
@@ -29,7 +31,7 @@ const stop = (t: string) => (/[.?!…]$/.test(t) ? t : `${t}.`);
 const ORD = ["", "První", "Druhé", "Třetí", "Čtvrté", "Páté", "Šesté", "Sedmé", "Osmé", "Deváté", "Desáté"];
 const ORD_LOC = ["", "prvním", "druhém", "třetím", "čtvrtém", "pátém", "šestém", "sedmém", "osmém", "devátém", "desátém"];
 export const MAX_SPOKEN_ROUND = ORD.length - 1;
-export const MAX_SPOKEN_POINTS = 80;
+export const MAX_SPOKEN_POINTS = 75;
 
 export const LINES = {
   sample: "Dobrý večer, Kolibovi! Já budu dneska číst otázky. Tak ať vám to pálí.",

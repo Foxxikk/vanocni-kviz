@@ -5,7 +5,7 @@ import { Qr } from "@/components/Qr";
 import { Stage } from "@/components/Stage";
 import { api, nb, points, store, teamsWord, useGame, useLeft, useWakeLock } from "@/lib/client";
 import { isTrial, runBots } from "@/lib/bots";
-import { DEFAULT_VOICE, boardStory, LINES, QUIPS, script } from "@/lib/hlas";
+import { boardStory, LINES, QUIPS, script, voiceId } from "@/lib/hlas";
 import { playTrack, sfx, startCarols, stopAudio, stopCarols, unlockAudio } from "@/lib/sound";
 import { COLORS } from "@/lib/teams";
 import type { PublicQuestion, ScreenView } from "@/lib/types";
@@ -52,7 +52,7 @@ export default function Screen({ code }: { code: string }) {
   }, [code]);
 
   const stage = view ? `${view.phase}:${view.round?.id}:${view.q}` : "";
-  const voice = view?.auto?.voice && started ? view.auto.speaker ?? DEFAULT_VOICE : "";
+  const voice = view?.auto?.voice && started ? voiceId(view.auto.speaker) : "";
   useEffect(() => {
     if (voice) preload(voice);
   }, [voice]);

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Path } from "@/components/Game";
 import { Qr } from "@/components/Qr";
 import { api, points, store, teamsWord, useGame, useLeft, useWakeLock } from "@/lib/client";
-import { DEFAULT_VOICE, VOICES } from "@/lib/hlas";
+import { voiceId, VOICES } from "@/lib/hlas";
 import { MELODIES, playTrack, stopAudio } from "@/lib/sound";
 import { COLORS } from "@/lib/teams";
 import type { HostView, Question } from "@/lib/types";
@@ -167,9 +167,9 @@ function Harbor({ view, send, busy, offset, code, hostKey, openQuestions }: { vi
             <Stepper label="Přestávka v polovině" unit="min" value={auto.pause} min={0} max={30} by={5} disabled={busy} set={(pause) => set({ pause })} />
             <label className="check"><input type="checkbox" checked={auto.voice} disabled={busy} onChange={(e) => set({ voice: e.target.checked })} /><span>Televize čte otázky nahlas</span></label>
             {auto.voice && (
-              <div className="voices" role="group" aria-label="Hlas moderátorky">
+              <div className="voices" role="group" aria-label="Kdo čte otázky">
                 {VOICES.map((v) => (
-                  <button key={v.id} aria-pressed={(auto.speaker ?? DEFAULT_VOICE) === v.id} disabled={busy} onClick={() => { sample(v.id); if ((auto.speaker ?? DEFAULT_VOICE) !== v.id) set({ speaker: v.id }); }}>
+                  <button key={v.id} aria-pressed={voiceId(auto.speaker) === v.id} disabled={busy} onClick={() => { sample(v.id); if (voiceId(auto.speaker) !== v.id) set({ speaker: v.id }); }}>
                     <b>{v.name}</b><span>▶ ukázka</span>
                   </button>
                 ))}
