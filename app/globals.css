@@ -123,6 +123,7 @@ img { max-width: 100%; }
 .diploma { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 5mm solid var(--cervena); outline: 1mm solid var(--zlata); outline-offset: -8mm; font-size: 7mm; font-weight: 600; }
 .diploma h1 { font: 400 32mm/1 var(--display); color: var(--cervena); margin-top: 6mm; }
 .diploma .boatpic { width: 88mm; margin: -8mm 0 -6mm; }
+.diploma .dphoto { width: 82mm; height: 82mm; object-fit: cover; border-radius: 6mm; margin: 6mm 0; }
 .diploma h2 { font: 400 17mm/1.05 var(--display); }
 .diploma h3 { font: 400 13mm/1.1 var(--display); color: var(--zelena-tm); margin: 8mm 0 2mm; }
 .diploma .who { max-width: 150mm; margin-top: 3mm; }

@@ -1,6 +1,6 @@
 import { parseNumber, textMatches } from "./judge";
 import type {
-  BaseView, BoardRow, Summary, GameData, GameState, HostView, Phase, PublicQuestion, Question, Reveal, Round, ScreenView, TeamRow, TeamView,
+  Award, BaseView, BoardRow, Summary, GameData, GameState, HostView, Phase, PublicQuestion, Question, Reveal, Round, ScreenView, TeamRow, TeamView,
 } from "./types";
 
 export const LASTCALL_SECONDS = 60;
@@ -46,7 +46,7 @@ function indexOf(list: Step[], s: GameState) {
 
 function enter(g: GameData, step: Step): GameState {
   const s = g.state;
-  const next: GameState = { ...s, ...step, seq: s.seq + 1, deadline: null, play: 0, done: [...s.done], revealed: [...s.revealed] };
+  const next: GameState = { ...s, ...step, seq: s.seq + 1, at: Date.now(), deadline: null, play: 0, done: [...s.done], revealed: [...s.revealed] };
   const round = g.rounds.find((r) => r.id === step.r);
   if (step.phase === "question" && round && round.seconds > 0) next.deadline = Date.now() + round.seconds * 1000;
   if (step.phase === "lastcall") next.deadline = Date.now() + LASTCALL_SECONDS * 1000;
@@ -100,7 +100,7 @@ export function schedule(g: GameData, s: GameState) {
       s.nextAt = now + (breakHere(g, s) ? s.auto.pause * 60000 : 15000);
       return;
     case "final":
-      s.nextAt = s.q >= finalRanks({ ...g, state: s }).length ? null : now + (s.q ? 15000 : 9000);
+      s.nextAt = s.q >= finalRanks({ ...g, state: s }).length ? null : now + (s.q ? 15000 : 14000);
   }
 }
 
@@ -238,13 +238,15 @@ export function computeBoard(g: GameData): BoardRow[] {
       total += p;
       if (r.id === last) gained = p;
     }
-    return { teamId: t.id, total, gained, before: total - gained, rank: 0, d: dist(t) };
+    return { teamId: t.id, total, gained, before: total - gained, move: 0, rank: 0, d: dist(t) };
   });
   rows.sort((a, b) => b.total - a.total || a.d - b.d);
   rows.forEach((r, i) => {
     const p = rows[i - 1];
     r.rank = p && p.total === r.total && p.d === r.d ? p.rank : i + 1;
   });
+  // po prvním kole není s čím srovnávat
+  if (last && done.length > 1) for (const r of rows) r.move = 1 + rows.filter((x) => x.before > r.before).length - r.rank;
   return rows.map(({ d: _d, ...r }) => r);
 }
 
@@ -267,6 +269,33 @@ function summarize(g: GameData): Summary[] {
   });
 }
 
+/** Ceny, které neprozradí, kdo vyhraje. */
+function awards(g: GameData): Award[] {
+  if (g.teams.length < 2) return [];
+  const out: Award[] = [];
+  const qs = mainRounds(g.rounds).flatMap((r) => r.questions).map((q) => ({ q, s: scoreQuestion(g, q) }));
+  const top = (score: (t: TeamRow) => number, min: number) => {
+    const list = g.teams.map((t) => ({ t, n: score(t) }));
+    const best = Math.max(...list.map((x) => x.n));
+    return best >= min ? { who: list.filter((x) => x.n === best).map((x) => x.t.name).join(" a "), n: best } : null;
+  };
+  const speed = g.teams.flatMap((t) => {
+    const ms = qs.flatMap(({ q, s }) => {
+      const a = g.answers.find((x) => x.team_id === t.id && x.qid === q.id);
+      return a?.ms && (s.get(t.id)?.points ?? 0) > 0 ? [a.ms] : [];
+    });
+    return ms.length >= Math.min(5, qs.length / 4) ? [{ t, avg: ms.reduce((x, y) => x + y, 0) / ms.length }] : [];
+  }).sort((a, b) => a.avg - b.avg)[0];
+  if (speed) out.push({ title: "Nejrychlejší prsty", who: speed.t.name, why: `Správně odpovídali průměrně za ${Math.max(1, Math.round(speed.avg / 1000))} s` });
+  const solo = top((t) => qs.filter(({ q, s }) => q.type !== "closest" && (s.get(t.id)?.points ?? 0) > 0 && [...s.values()].filter((v) => v.points > 0).length === 1).length, 1);
+  if (solo) out.push({ title: "Věděli, co nikdo jiný", who: solo.who, why: solo.n === 1 ? "Jednou měli správně jako jediní" : `${solo.n}× měli správně jako jediní` });
+  const guess = top((t) => qs.filter(({ q }) => q.type === "closest").reduce((n, { s }) => n + (s.get(t.id)?.points ?? 0), 0), 2);
+  if (guess) out.push({ title: "Nejlepší odhad", who: guess.who, why: `Z odhadů mají ${guess.n} ${guess.n < 5 ? "body" : "bodů"}` });
+  const hard = qs.filter(({ q, s }) => q.type !== "closest" && s.size > 0).map(({ q, s }) => ({ q, n: [...s.values()].filter((v) => v.points > 0).length })).sort((a, b) => a.n - b.n)[0];
+  if (hard && hard.n < g.teams.length) out.push({ title: "Nejtěžší otázka", who: hard.q.text, why: hard.n === 0 ? "Nevěděl ji nikdo" : hard.n === 1 ? "Věděl ji jediný tým" : `Vědělo ji ${hard.n} z ${g.teams.length} týmů` });
+  return out;
+}
+
 /** Pořadí na bedně od nejnižšího k prvnímu místu. */
 function finalRanks(g: GameData): number[] {
   return [...new Set(computeBoard(g).map((r) => r.rank).filter((r) => r <= 3))].sort((a, b) => b - a);
@@ -278,7 +307,7 @@ const pub = (q: Question): PublicQuestion => ({
   id: q.id, type: q.type, text: q.text, options: q.type === "choice" ? q.options : undefined, emoji: q.emoji, image: q.image, audio: q.audio, unit: q.unit,
 });
 
-const card = (t: TeamRow) => ({ id: t.id, name: t.name, emoji: t.emoji, color: t.color, members: t.members, wave: t.wave });
+const card = (t: TeamRow) => ({ id: t.id, name: t.name, emoji: t.emoji, color: t.color, members: t.members, wave: t.wave, photo: t.photo, react: t.react });
 
 function base(g: GameData): BaseView & { cur: Round | null } {
   const { phase, r, q, seq, deadline, play } = g.state;
@@ -322,6 +351,7 @@ export function screenView(g: GameData): ScreenView {
     question: question ? pub(question) : null,
     answered: question && phase === "question" ? g.answers.filter((a) => a.qid === question.id && a.value.trim()).map((a) => a.team_id) : [],
     noteCount: noteRound(g) ? g.notes.length : null,
+    awards: phase === "final" && q === 0 ? awards(g) : [],
     summaries: phase === "final" ? summarize(g).filter((x) => shownRanks.includes(x.rank)) : [],
     list: phase === "lastcall" && cur ? cur.questions.map(pub) : [],
     reveal,

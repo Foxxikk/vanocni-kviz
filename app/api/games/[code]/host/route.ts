@@ -53,6 +53,18 @@ export const POST = handler(async (req, ctx: Ctx) => {
         await save({ ...game.state, deadline: deadline ? later(deadline) : null, nextAt: nextAt ? later(nextAt) : null });
         return;
       }
+      case "longer": {
+        // delší přestávka
+        const { nextAt } = game.state;
+        if (nextAt) await save({ ...game.state, nextAt: Math.max(Date.now(), nextAt) + 120000 });
+        return;
+      }
+      case "dropPhoto": {
+        const t = team();
+        await tx`update teams set photo = null where id = ${t.id}`;
+        if (t.photo) await tx`delete from media where id = ${t.photo} and code = ${code}`;
+        return;
+      }
       case "auto": {
         const n = (v: unknown, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(v)) || min));
         const s: GameState = { ...game.state, auto: b.on ? { expect: n(b.expect, 1, MAX_TEAMS), pause: n(b.pause, 0, 30), voice: !!b.voice, speaker: voiceId(b.speaker) } : null };
@@ -132,6 +144,7 @@ export const POST = handler(async (req, ctx: Ctx) => {
       }
       case "reset":
         await tx`delete from answers where code = ${code}`;
+        if (b.teams) await tx`delete from media where code = ${code} and id in (select photo from teams where code = ${code} and photo is not null)`;
         if (b.teams) await tx`delete from teams where code = ${code}`;
         else await tx`update teams set bonus = 0, ready = 0 where code = ${code}`;
         // kolo z vět hráčů se před dalším startem složí znovu

@@ -96,6 +96,48 @@ export async function playTrack(id: string): Promise<number> {
   return t - start + 1;
 }
 
+/** Koledy k přestávce. Žádná z nich není v kole Poznej melodii, aby nenapověděly. */
+const CAROLS: { bpm: number; notes: string }[] = [
+  { bpm: 104, notes: "G4:1 G4:2 D4:1 G4:1 A4:2 D4:2 B4:1 A4:1 B4:1 C5:1 B4:2 A4:1 G4:1 G4:2 F#4:1 E4:1 F#4:1 G4:1 A4:1 B4:1 F#4:2 E4:1 D4:1 D4:3 G4:1 G4:1 F#4:1 G4:1 A4:1 G4:2 D4:1 B4:1 B4:1 A4:1 B4:1 C5:1 B4:2 A4:1 B4:1 C5:1 B4:1 A4:1 G4:1 F#4:2 G4:1 C5:1 B4:2 A4:1.5 G4:.5 G4:3" },
+  { bpm: 96, notes: "C5:1 C5:1.5 Bb4:.5 A4:1 A4:1.5 G4:.5 F4:1 F4:1 E4:1 D4:1 C4:2 C4:1 C4:1.5 D4:.5 C4:1 C4:1 G4:1 E4:1 D4:1 C4:1 F4:1 A4:3" },
+  { bpm: 126, notes: "E4:1 E4:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:1 D4:1 E4:1 F#4:1 G4:1 A4:1 B4:3 E4:1 E4:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:1 D4:1 E4:1 F#4:1 G4:1 A4:1 B4:3 B4:1 C5:1 A4:1 B4:1 C5:1 D5:1 E5:1 B4:1 A4:1 G4:1 E4:1 F#4:1 G4:1 A4:2 G4:1 A4:1 B4:2 C5:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:3" },
+  { bpm: 100, notes: "F#4:.5 E4:.5 D4:1.5 E4:.5 F#4:.5 G4:.5 A4:2 B4:.5 C#5:.5 D5:1 C#5:1 B4:1 A4:2 B4:.5 C#5:.5 D5:1 C#5:1 B4:1 A4:1 B4:1 C#5:1 D5:1 A4:1 G4:1 F#4:3" },
+];
+const QUIET = 0.22;
+let carols: { gain: GainNode; timer: ReturnType<typeof setTimeout> | undefined } | null = null;
+let track = 0;
+
+export function stopCarols() {
+  if (!carols || !ctx) return;
+  const { gain, timer } = carols;
+  carols = null;
+  clearTimeout(timer);
+  gain.gain.setTargetAtTime(0, ctx.currentTime, 0.4);
+  setTimeout(() => gain.disconnect(), 2500);
+}
+
+/** Tiše hraje dokola, dokud ji něco nevypne. */
+export async function startCarols() {
+  if (carols || !(await unlockAudio()) || !ctx || !master || carols) return;
+  const gain = ctx.createGain();
+  gain.gain.value = QUIET;
+  gain.connect(master);
+  const me = (carols = { gain, timer: undefined as ReturnType<typeof setTimeout> | undefined });
+  const next = () => {
+    if (carols !== me || !ctx) return;
+    const { bpm, notes } = CAROLS[track++ % CAROLS.length], beat = 60 / bpm;
+    let t = ctx.currentTime + 0.2;
+    const start = t;
+    for (const part of notes.split(" ")) {
+      const [n, d] = part.split(":");
+      pluck(t, freq(n) * (freq(n) < 500 ? 2 : 1), gain, 0.35, 2.2);
+      t += Number(d) * beat;
+    }
+    me.timer = setTimeout(next, (t - start + 3) * 1000);
+  };
+  next();
+}
+
 let voiceSrc: AudioBufferSourceNode | null = null;
 export function stopClip() {
   voiceSrc?.stop();
@@ -112,10 +154,12 @@ export async function playClip(data: ArrayBuffer): Promise<void> {
   src.connect(master);
   voiceSrc = src;
   src.start();
+  carols?.gain.gain.setTargetAtTime(QUIET * 0.25, ctx.currentTime, 0.15);
   await new Promise<void>((done) => {
     src.onended = () => done();
     setTimeout(done, buffer.duration * 1000 + 500);
   });
+  if (ctx) carols?.gain.gain.setTargetAtTime(QUIET, ctx.currentTime, 0.6);
 }
 
 export const sfx = {

@@ -52,6 +52,8 @@ export interface GameState {
   q: number;
   seq: number;
   deadline: number | null;
+  /** kdy tenhle krok začal */
+  at?: number;
   play: number;
   /** kola započítaná do průběžného pořadí */
   done: string[];
@@ -75,6 +77,9 @@ export interface TeamRow {
   /** seq stavu, ve kterém tým potvrdil, že je připravený */
   ready: number;
   wave: number;
+  /** id fotky v tabulce media */
+  photo: string | null;
+  react: { n: number; e: string };
   members: string[];
 }
 
@@ -85,6 +90,8 @@ export interface AnswerRow {
   by_name: string;
   override: boolean | null;
   sent: boolean;
+  /** za jak dlouho od zobrazení otázky odpověď přišla */
+  ms: number | null;
 }
 
 export interface NoteRow {
@@ -126,6 +133,9 @@ export interface TeamCard {
   color: number;
   members: string[];
   wave: number;
+  /** id fotky v tabulce media */
+  photo: string | null;
+  react: { n: number; e: string };
 }
 
 export interface BoardRow {
@@ -133,7 +143,15 @@ export interface BoardRow {
   total: number;
   before: number;
   gained: number;
+  /** o kolik míst si tým za poslední kolo polepšil */
+  move: number;
   rank: number;
+}
+
+export interface Award {
+  title: string;
+  who: string;
+  why: string;
 }
 
 /** Shrnutí večera jednoho týmu. */
@@ -189,6 +207,8 @@ export interface ScreenView extends BaseView {
   noteCount: number | null;
   list: PublicQuestion[];
   reveal: Reveal | null;
+  /** ceny večera, ukazují se před vyhlášením vítězů */
+  awards: Award[];
   /** v čem byl který tým dobrý, jen u už vyhlášených */
   summaries: Summary[];
   /** pořadí, která už jsou ve finále odhalená */

@@ -17,7 +17,7 @@ function connect(): Sql {
 }
 
 /** Zvedněte při každé změně tabulek níže. */
-const SCHEMA = 3;
+const SCHEMA = 4;
 
 async function schemaReady(sql: Sql | Tx): Promise<boolean> {
   const [t] = await sql`select to_regclass('kviz_schema') is not null as ok`;
@@ -49,6 +49,10 @@ async function migrate(sql: Sql) {
     await tx`alter table teams add column if not exists ready int not null default 0`;
     await tx`alter table teams add column if not exists wave int not null default 0`;
     await tx`alter table answers add column if not exists sent boolean not null default false`;
+    await tx`alter table answers add column if not exists ms int`;
+    await tx`alter table teams add column if not exists photo text`;
+    await tx`alter table teams add column if not exists react_n int not null default 0`;
+    await tx`alter table teams add column if not exists react_e text not null default ''`;
     await tx`create table if not exists media (
       id text primary key, code text not null references games(code) on delete cascade, mime text not null, data bytea not null,
       created_at timestamptz not null default now())`;
@@ -86,9 +90,9 @@ export async function fetchGame(sql: Sql, code: string): Promise<GameData | null
   const [row] = await sql`
     select code, title, key_hash, version, rounds_rev, rounds, state,
       coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'emoji', t.emoji, 'color', t.color, 'secret', t.secret,
-        'bonus', t.bonus, 'ready', t.ready, 'wave', t.wave, 'members', t.members) order by t.created_at, t.id) from teams t where t.code = games.code), '[]') as teams,
+        'bonus', t.bonus, 'ready', t.ready, 'wave', t.wave, 'photo', t.photo, 'react', jsonb_build_object('n', t.react_n, 'e', t.react_e), 'members', t.members) order by t.created_at, t.id) from teams t where t.code = games.code), '[]') as teams,
       coalesce((select jsonb_agg(jsonb_build_object('team_id', a.team_id, 'qid', a.qid, 'value', a.value, 'by_name', a.by_name,
-        'override', a.override, 'sent', a.sent)) from answers a where a.code = games.code), '[]') as answers,
+        'override', a.override, 'sent', a.sent, 'ms', a.ms)) from answers a where a.code = games.code), '[]') as answers,
       coalesce((select jsonb_agg(jsonb_build_object('team_id', n.team_id, 'member', n.member, 'prompt', n.prompt, 'text', n.text)) from notes n where n.code = games.code), '[]') as notes
     from games where code = ${code}`;
   return (row as unknown as GameData) ?? null;

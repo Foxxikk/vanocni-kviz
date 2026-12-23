@@ -384,7 +384,7 @@ function Teams({ view, send, busy }: { view: HostView; send: Send; busy: boolean
           {view.hostTeams.map((t) => (
             <tr key={t.id}>
               <td><i style={{ background: COLORS[t.color] }} /><input defaultValue={t.name} maxLength={24} aria-label="Jméno týmu" onBlur={(e) => e.target.value.trim() && e.target.value !== t.name && send("rename", { teamId: t.id, name: e.target.value })} /></td>
-              <td>{t.members.join(", ") || "bez telefonu"}</td>
+              <td>{t.members.join(", ") || "bez telefonu"}{t.photo && <> <button className="link" disabled={busy} onClick={() => send("dropPhoto", { teamId: t.id })}>Smazat fotku</button></>}</td>
               <td>{total(t.id)}</td>
               <td className="bonus">
                 <button disabled={busy} aria-label={`Ubrat bod týmu ${t.name}`} onClick={() => send("bonus", { teamId: t.id, delta: -1 })}>−</button>

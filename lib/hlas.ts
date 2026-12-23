@@ -44,6 +44,7 @@ export const LINES = {
   best: (title: string) => `Nejlíp jim šlo kolo ${stop(title)}`,
   solo: "A na některé otázky znali odpověď jako jediní.",
   everyone: "A věděli to všichni!",
+  single: "A věděl to jen jediný tým!",
   nobody: "Tentokrát to nevěděl nikdo.",
   over: "Je dohráno! Zhasněte lustr, přichází vyhlášení výsledků.",
   third: "Třetí místo obsadili…",
@@ -86,7 +87,7 @@ export function script(v: Spoken): string[] {
     case "reveal": {
       if (!q || !v.reveal) return [];
       const right = v.reveal.results.filter((r) => r.points > 0).length, all = v.reveal.results.length;
-      const extra = all > 1 && q.type !== "closest" ? (right === all ? [LINES.everyone] : right === 0 ? [LINES.nobody] : []) : [];
+      const extra = all > 1 && q.type !== "closest" ? (right === all ? [LINES.everyone] : right === 0 ? [LINES.nobody] : right === 1 && all > 2 ? [LINES.single] : []) : [];
       return [...(round?.generated ? [] : [LINES.answer(q.type, v.reveal.answer, v.reveal.note)]), ...extra];
     }
     case "board": return [LINES.board(v.roundNo), ...(v.isBreak ? [LINES.breakTime] : [])];

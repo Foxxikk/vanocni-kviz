@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, count as words, questionsWord } from "@/lib/client";
+import { shrink } from "@/lib/photo";
 import { MELODIES, playTrack } from "@/lib/sound";
 import { clipKey, LINES } from "@/lib/hlas";
 import { knownClips } from "@/lib/voice";
@@ -226,16 +227,4 @@ function QuestionForm({ q, n, mute, set, up, down, remove, code, headers }: {
       {note && <p className="hint" role="status">{note}</p>}
     </article>
   );
-}
-
-/** Fotky z mobilu mívají i 10 MB, na plátno stačí 1600 px. */
-async function shrink(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
-  if (!bmp) throw new Error("Tenhle obrázek prohlížeč neumí otevřít. Zkuste JPG nebo PNG.");
-  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("Fotku se nepodařilo zmenšit."))), "image/jpeg", 0.85));
 }

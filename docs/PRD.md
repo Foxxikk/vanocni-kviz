@@ -69,6 +69,15 @@ Otázky a body mají přednost. Perníková vesnička ve 3D zůstává na úvod,
 - **Kdo to napsal?:** volitelné kolo, hráči před startem dopíšou větu o sobě, z vět se samo složí kolo a rodina hádá autory
 - **Po stopách Čajanů:** rodinné kolo podle rodokmenu z matrik
 - **Shrnutí vítězů:** body, nejsilnější kolo a kolikrát tým věděl odpověď jako jediný
+- **Fotka týmu:** z telefonu do pořadí, na vyhlášení a na diplom, moderátor ji může smazat
+- **Koledy** před startem a o přestávce, žádná z nich není v kole Poznej melodii
+- **Reakce z telefonu** letí přes plátno u pořadí a vyhlášení
+- **Ceny večera** před vyhlášením: nejrychlejší tým, unikátní odpovědi, nejlepší odhad, nejtěžší otázka
+- **Odhalení** ukazuje, kolik týmů zvolilo kterou možnost, a zvýrazní jediný tým, který odpověď věděl
+- **Pořadí** ukazuje posun o místa
+- **Přestávka:** kód pro opozdilce a prodloužení o 2 minuty
+- **Větší písmo** na telefonu
+- **Obrázek s výsledkem** k poslání do rodinného chatu
 - **Diplomy:** po vyhlášení se dají vytisknout pro každý tým
 - **Telefon:** založení týmu, připojení přes QR týmu, odpovídání, výsledky se shrnutím týmu, práce při výpadku signálu
 - **Auto mod:** hra bez moderátora podle počtu týmů a časovačů

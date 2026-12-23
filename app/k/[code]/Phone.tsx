@@ -4,19 +4,30 @@ import { BoatPic, Letter, Ring } from "@/components/Game";
 import { Qr } from "@/components/Qr";
 import { api, ApiError, nb, points, store, useGame, useLeft, useWakeLock } from "@/lib/client";
 import { PROMPTS } from "@/lib/notes";
-import { COLORS, EMOJI, NAME_IDEAS } from "@/lib/teams";
+import { resultCard, square } from "@/lib/photo";
+import { COLORS, EMOJI, NAME_IDEAS, REACTIONS } from "@/lib/teams";
 import type { ScreenView, Summary, TeamView } from "@/lib/types";
 
 interface Me {
   secret: string;
   member: string;
 }
+interface TextSize {
+  big: boolean;
+  set: (on: boolean) => void;
+}
+/** Pro babičky a dědečky bez brýlí. */
+const SizeSwitch = ({ text }: { text: TextSize }) => <button type="button" className="link" onClick={() => text.set(!text.big)}>{text.big ? "Menší písmo" : "Větší písmo"}</button>;
+
 const buzz = (ms: number | number[]) => navigator.vibrate?.(ms);
 
 export default function Phone({ code }: { code: string }) {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [invite, setInvite] = useState<string | null>(null);
   const key = `kviz:tym:${code}`;
+  const [big, setBig] = useState(false);
+  useEffect(() => setBig(store.get("kviz:pismo") === "1"), []);
+  const text: TextSize = { big, set: (on) => { store.set("kviz:pismo", on ? "1" : null); setBig(on); } };
 
   useEffect(() => {
     const t = new URLSearchParams(location.hash.slice(1)).get("t");
@@ -39,14 +50,14 @@ export default function Phone({ code }: { code: string }) {
   }, [key]);
 
   return (
-    <div className="phone-bg">
-      {me === undefined ? <main className="phone" /> : me ? <Play code={code} me={me} leave={() => save(null)} /> : <Join code={code} invite={invite} done={save} />}
+    <div className={`phone-bg${big ? " large" : ""}`}>
+      {me === undefined ? <main className="phone" /> : me ? <Play code={code} me={me} leave={() => save(null)} text={text} /> : <Join code={code} invite={invite} done={save} text={text} />}
     </div>
   );
 }
 
 /** Připojení po krocích: na každé obrazovce jediná otázka a jediné velké tlačítko. */
-function Join({ code, invite, done }: { code: string; invite: string | null; done: (m: Me) => void }) {
+function Join({ code, invite, done, text }: { code: string; invite: string | null; done: (m: Me) => void; text: TextSize }) {
   const { view, error } = useGame<ScreenView>(code, { role: "screen", every: 2500 });
   const [step, setStep] = useState<"name" | "choose" | "pick" | "build">("name");
   const [member, setMember] = useState("");
@@ -113,6 +124,7 @@ function Join({ code, invite, done }: { code: string; invite: string | null; don
           <input id="me" value={member} onChange={(e) => setMember(e.target.value)} maxLength={20} placeholder="Třeba Babička" autoComplete="given-name" />
           {err && <p className="err" role="alert">{err}</p>}
           <button className="big-btn" disabled={busy}>{invite ? "Nastoupit do týmu" : "Dál"}</button>
+          <SizeSwitch text={text} />
         </form>
       )}
       {step === "choose" && (
@@ -166,7 +178,7 @@ function Join({ code, invite, done }: { code: string; invite: string | null; don
   );
 }
 
-function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) {
+function Play({ code, me, leave, text }: { code: string; me: Me; leave: () => void; text: TextSize }) {
   const headers = useMemo(() => ({ "x-team": me.secret }), [me.secret]);
   const { view, error, refresh, offset } = useGame<TeamView>(code, { role: "team", headers, every: 1300 });
   /** rozepsané odpovědi přesně tak, jak je hráč píše; server si je ukládá bez mezer na konci */
@@ -299,6 +311,7 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
         <section className="card center">
           <TapBoat view={view} code={code} headers={headers} />
           <p className="crew">{view.me.members.join(", ")}</p>
+          <PhotoPick code={code} headers={headers} photo={view.me.photo} refresh={refresh} />
           {view.noted && <NoteCard code={code} headers={headers} member={me.member} done={view.noted.includes(me.member)} />}
           <TeamQr code={code} secret={me.secret} />
           <p className="hint">Tenhle kód ukažte ostatním u stolu, ať nastoupí k vám na palubu.</p>
@@ -347,6 +360,7 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
           <p>{points(mine.total)}, z toho {mine.gained} za poslední kolo.</p>
           {view.isBreak && readyBtn("Jsme zpátky", "Jste zpátky!")}
           {view.isBreak && next !== null && <p className="wait">Pokračujeme za {next > 90 ? `${Math.ceil(next / 60)} min` : `${Math.ceil(next)} s`}</p>}
+          <Reactions code={code} headers={headers} />
           <ol className="mini-board">
             {view.board.map((b) => {
               const t = view.teams.find((x) => x.id === b.teamId);
@@ -364,12 +378,15 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
               <h1 className="place">{mine.rank === 1 ? "Vyhráli jste!" : `${mine.rank}. místo`}</h1>
               <p>Celkem {points(mine.total)}. {mine.rank === 1 ? "Máte nárok na první výběr z talíře s cukrovím." : "Díky za hru a veselé Vánoce."}</p>
               {view.summary && <SummaryList s={view.summary} />}
+              {view.summary && <Share view={view} s={view.summary} />}
+              <Reactions code={code} headers={headers} />
               {mine.rank === 1 && <Burst />}
             </>
           ) : (
             <>
               <h1>Vyhlašuje se</h1>
               <p>Dívejte se na televizi!</p>
+              <Reactions code={code} headers={headers} />
             </>
           )}
         </section>
@@ -383,6 +400,8 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
             <TeamQr code={code} secret={me.secret} />
             <p className="hint">Kdo naskenuje tenhle kód, nastoupí k vám a uvidí stejné odpovědi.</p>
             <button className="big-btn" onClick={() => setSheet(false)}>Zpět do hry</button>
+            <PhotoPick code={code} headers={headers} photo={view.me.photo} refresh={refresh} />
+            <SizeSwitch text={text} />
             <button className="link" onClick={leave}>Odejít do jiného týmu</button>
           </div>
         </div>
@@ -435,6 +454,81 @@ function Answer({ q, view, value, editable, editing, setEditing, answer, saving,
         </form>
       )}
     </section>
+  );
+}
+
+/** Fotka týmu na plátno, telefon ji ořízne a zmenší sám. */
+function PhotoPick({ code, headers, photo, refresh }: { code: string; headers: Record<string, string>; photo: string | null; refresh: () => Promise<void> }) {
+  const [msg, setMsg] = useState("");
+  return (
+    <div className="photo-pick">
+      {photo && <img src={`/api/media/${photo}`} alt="Fotka vašeho týmu" />}
+      <label className="big-btn blue">
+        {msg === "busy" ? "Nahrávám…" : photo ? "Vyfotit znovu" : "Vyfotit tým"}
+        <input type="file" accept="image/*" disabled={msg === "busy"} onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setMsg("busy");
+          try {
+            await api(`/api/games/${code}/photo`, { method: "POST", body: await square(file), headers: { ...headers, "content-type": "image/jpeg" } });
+            await new Promise((r) => setTimeout(r, 300));
+            await refresh();
+            setMsg("");
+          } catch (x) {
+            setMsg((x as Error).message);
+          }
+        }} />
+      </label>
+      {msg && msg !== "busy" ? <p className="err" role="alert">{msg}</p> : !photo && <p className="hint">Fotka se ukáže v pořadí, na vyhlášení a na diplomu.</p>}
+    </div>
+  );
+}
+
+function Reactions({ code, headers }: { code: string; headers: Record<string, string> }) {
+  const last = useRef(0);
+  return (
+    <div className="react-row" role="group" aria-label="Poslat reakci na televizi">
+      {REACTIONS.map((e) => (
+        <button key={e} aria-label={`Poslat ${e}`} onClick={() => {
+          buzz(20);
+          if (Date.now() - last.current < 700) return;
+          last.current = Date.now();
+          api(`/api/games/${code}/react`, { json: { e }, headers }).catch(() => {});
+        }}>{e}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Obrázek s výsledkem k poslání do rodinného chatu. Kde sdílení nejde, stáhne se. */
+function Share({ view, s }: { view: TeamView; s: Summary }) {
+  const [msg, setMsg] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  useEffect(() => {
+    resultCard({
+      title: view.title, team: view.me.name, members: view.me.members.join(", "), place: s.rank === 1 ? "Vítězové!" : `${s.rank}. místo`, points: points(s.total),
+      lines: [...(s.best ? [`Nejlepší kolo: ${s.best}`] : []), `Bodovali v ${s.correct} z ${s.count} otázek`],
+      image: view.me.photo ? `/api/media/${view.me.photo}` : `/art/lodka-${view.me.color % COLORS.length}.webp`,
+    }).then(setFile, () => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!file) return null;
+  return (
+    <>
+      <button className="big-btn" onClick={async () => {
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file] }).catch((e) => e.name !== "AbortError" && setMsg("Sdílení se nepovedlo."));
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(file);
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }}>Poslat výsledek rodině</button>
+      {msg && <p className="err" role="alert">{msg}</p>}
+    </>
   );
 }
 

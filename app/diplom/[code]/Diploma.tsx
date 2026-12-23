@@ -28,7 +28,7 @@ export default function Diploma({ code }: { code: string }) {
           <section key={t.id} className="page diploma">
             <p>{nb(view.title)}</p>
             <h1>Diplom</h1>
-            <BoatPic color={t.color} emoji={t.emoji} />
+            {t.photo ? <img className="dphoto" src={`/api/media/${t.photo}`} alt="" /> : <BoatPic color={t.color} emoji={t.emoji} />}
             <h2>{t.name}</h2>
             <p className="who">{t.members.join(", ")}</p>
             <h3>{PLACE[b.rank]}</h3>
