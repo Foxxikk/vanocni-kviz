@@ -55,7 +55,7 @@ def main():
         torch.manual_seed(int(os.environ.get("SEED", 1)))
         model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cpu", dtype=torch.bfloat16)
         prompt = model.create_voice_clone_prompt(ref_audio=rest[0], ref_text=rest[1])
-        make = lambda t: (model.generate(text=t, language="cs", voice_clone_prompt=prompt, num_step=32)[0], model.sampling_rate)
+        make = lambda t: (model.generate(text=t, language="cs", voice_clone_prompt=prompt, num_step=32, speed=0.76 if ", " in t and "Bé, " in t else 0.84)[0], model.sampling_rate)
     for i, x in enumerate(lines):
         path = os.path.join(out, x["key"] + ".mp3")
         if os.path.exists(path):
@@ -64,6 +64,8 @@ def main():
         wav, rate = make(spoken(x["text"]))
         save(wav, rate, path)
         print(f"{i + 1}/{len(lines)} {time.time() - t:.0f}s {x['text'][:60]}", flush=True)
+    if os.environ.get("BEZ_KLICU"):
+        return
     json.dump([x["key"] for x in lines], open(os.path.join(ROOT, "public/hlas/klice.json"), "w"))
 
 
