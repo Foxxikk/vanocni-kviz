@@ -5,7 +5,7 @@ import { Qr } from "@/components/Qr";
 import { Stage } from "@/components/Stage";
 import { api, nb, points, store, teamsWord, useGame, useLeft, useWakeLock } from "@/lib/client";
 import { isTrial, runBots } from "@/lib/bots";
-import { DEFAULT_VOICE, LINES, script } from "@/lib/hlas";
+import { DEFAULT_VOICE, boardStory, LINES, QUIPS, script } from "@/lib/hlas";
 import { playTrack, sfx, startCarols, stopAudio, stopCarols, unlockAudio } from "@/lib/sound";
 import { COLORS } from "@/lib/teams";
 import type { PublicQuestion, ScreenView } from "@/lib/types";
@@ -73,6 +73,10 @@ export default function Screen({ code }: { code: string }) {
   const count = view?.teams.length ?? 0, waves = view?.teams.reduce((s, t) => s + t.wave, 0) ?? 0;
   const seen = useRef({ count: 0, waves: 0 });
   useEffect(() => {
+    if (voice && view?.phase === "lobby" && count > seen.current.count && seen.current.count > 0) {
+      const line = QUIPS.joined[count % QUIPS.joined.length];
+      talking.current = talking.current.then(() => (latest.current?.phase === "lobby" ? say(voice, [line]) : undefined));
+    }
     if (count > seen.current.count || waves > seen.current.waves) sfx.splash();
     seen.current = { count, waves };
   }, [count, waves]);
@@ -332,10 +336,17 @@ function Reactions({ view }: { view: ScreenView }) {
 function Board({ view, next, url }: { view: ScreenView; next: number | null; url: string }) {
   const max = Math.max(1, ...view.board.map((b) => b.total));
   const pause = view.isBreak && next !== null;
+  const story = boardStory(view.board, view.round?.count ?? 0, view.seq);
+  const names = story.teams.map((id) => view.teams.find((t) => t.id === id)?.name).join(", ").replace(/, ([^,]*)$/, " a $1");
+  const told = {
+    leader: `Do čela jde ${names}!`, tied: `O první místo se perou ${names}.`, away: `${names} vede o ${points(story.by)}.`,
+    jump: `Skokan kola: ${names}, nahoru o ${story.by} ${story.by < 5 ? "místa" : "míst"}!`, perfect: `Kolo bez jediné chyby: ${names}!`,
+  }[story.kind as string];
   return (
     <section className={`board${pause ? " with-break" : ""}`}>
       <div>
         <h1>{`Pořadí po ${view.roundNo}. kole`}</h1>
+        {told && <p className="story">{nb(told)}</p>}
         <ol style={{ "--n": Math.max(view.board.length, 5) } as React.CSSProperties}>
           {view.board.map((b) => {
             const t = view.teams.find((x) => x.id === b.teamId)!;

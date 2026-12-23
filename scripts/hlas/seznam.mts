@@ -1,9 +1,10 @@
 // Vypíše všechny texty, které má moderátorka umět: node --experimental-strip-types scripts/hlas/seznam.mts > seznam.json
 import { registerHooks } from "node:module";
 registerHooks({ resolve: (s, c, n) => n(s.startsWith("./") && !/\.\w+$/.test(s) ? `${s}.ts` : s, c) });
-const { LINES, MAX_SPOKEN_POINTS, MAX_SPOKEN_ROUND, clipKey } = await import("../../lib/hlas.ts");
+const { LINES, QUIPS, MAX_SPOKEN_POINTS, MAX_SPOKEN_ROUND, clipKey } = await import("../../lib/hlas.ts");
 const { defaultRounds } = await import("../../lib/questions.ts");
 const texts: string[] = Object.values(LINES).filter((x): x is string => typeof x === "string");
+texts.push(...Object.values(QUIPS).flat());
 for (let n = 1; n <= MAX_SPOKEN_ROUND; n++) texts.push(LINES.round(n), LINES.board(n));
 for (const r of defaultRounds()) {
   if (!r.enabled && !r.generated) continue;

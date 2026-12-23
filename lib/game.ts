@@ -1,3 +1,4 @@
+import { script } from "./hlas";
 import { parseNumber, textMatches } from "./judge";
 import type {
   Award, BaseView, BoardRow, Summary, GameData, GameState, HostView, Phase, PublicQuestion, Question, Reveal, Round, ScreenView, TeamRow, TeamView,
@@ -67,7 +68,7 @@ function enter(g: GameData, step: Step): GameState {
 }
 
 /** Jak dlouho trvá text přečíst nahlas, podle délky skutečných nahrávek i s písmeny možností. */
-const readMs = (...parts: (string | undefined)[]) => (parts.join(" ").length / 11) * 1000 + parts.length * 400;
+const readMs = (...parts: (string | undefined)[]) => (parts.join(" ").length / 10) * 1000 + parts.length * 700;
 
 /** Přestávka je při pořadí po prostředním kole. */
 function breakHere(g: GameData, s: GameState): boolean {
@@ -103,10 +104,10 @@ export function schedule(g: GameData, s: GameState) {
       s.nextAt = now + 6000;
       return;
     case "reveal":
-      s.nextAt = now + 7500 + readMs(q?.answer, q?.note);
+      s.nextAt = now + 9500 + readMs(q?.answer, q?.note);
       return;
     case "board":
-      s.nextAt = now + (breakHere(g, s) ? s.auto.pause * 60000 : 15000);
+      s.nextAt = now + (breakHere(g, s) ? s.auto.pause * 60000 : 18000);
       return;
     case "final":
       s.nextAt = s.q >= finalRanks({ ...g, state: s }).length ? null : now + (s.q ? 15000 : 14000);
@@ -120,14 +121,23 @@ export function readyTeams(g: GameData, s: GameState = g.state): string[] {
     .map((t) => t.id);
 }
 
+/** Kdy moderátorka nejspíš domluví. Dřív se dál nejde, ať jí hra neskáče do řeči. */
+function talkEnds(g: GameData, s: GameState): number {
+  if (!s.auto?.voice || !s.at) return 0;
+  const { cur, ...view } = base({ ...g, state: s });
+  const lines = script({ ...view, board: s.phase === "board" ? computeBoard(g) : [], question: cur?.questions[s.q] ?? null, reveal: null, shownRanks: [], summaries: [] });
+  return lines.length ? s.at + 2400 + lines.reduce((ms, l) => ms + l.length * 100 + 1200, 0) : 0;
+}
+
 /** Když jsou všichni hotoví, nečeká se na konec časovače. Mění předaný stav, vrací, jestli se něco změnilo. */
 export function settle(g: GameData, s: GameState): boolean {
   if (!s.auto || s.held) return false;
   const now = Date.now();
   const before = `${s.nextAt}:${s.deadline}`;
   const all = g.teams.length > 0 && readyTeams(g, s).length === g.teams.length;
+  const talk = all && s.phase !== "lobby" ? talkEnds(g, s) : 0;
   const sooner = (ms: number) => {
-    if (s.nextAt) s.nextAt = Math.min(s.nextAt, now + ms);
+    if (s.nextAt) s.nextAt = Math.min(s.nextAt, Math.max(talk, now + ms));
   };
   if (s.phase === "lobby") {
     if (g.teams.length < s.auto.expect || findProblems(g.rounds).length || !mainRounds(g.rounds).length) s.nextAt = null;
@@ -141,7 +151,7 @@ export function settle(g: GameData, s: GameState): boolean {
     if (s.phase === "intro") sooner(2500);
     if (s.phase === "board" && breakHere(g, s)) sooner(5000);
     if ((s.phase === "question" || s.phase === "lastcall") && s.deadline) {
-      s.deadline = Math.min(s.deadline, now + (s.phase === "question" ? 3500 : 1500));
+      s.deadline = Math.min(s.deadline, Math.max(talk, now + (s.phase === "question" ? 3500 : 1500)));
       s.nextAt = Math.min(s.nextAt ?? Infinity, s.deadline + 1500);
     }
   }
@@ -329,7 +339,7 @@ function base(g: GameData): BaseView & { cur: Round | null } {
     round: cur && { id: cur.id, title: cur.title, intro: cur.intro, count: cur.questions.length, tiebreak: !!cur.tiebreak, generated: !!cur.generated },
     teams: g.teams.map(card),
     board: [],
-    auto: g.state.auto ?? null, nextAt: g.state.nextAt ?? null, held: !!g.state.held, isBreak: breakHere(g, g.state),
+    auto: g.state.auto ?? null, nextAt: g.state.nextAt ?? null, held: !!g.state.held, isBreak: breakHere(g, g.state), afterBreak: phase === "intro" && !!cur && breakHere(g, { ...g.state, phase: "board", r: list[list.indexOf(cur) - 1]?.id ?? null }),
     ready: readyTeams(g), path: list.map((x) => x.title),
     cur,
   };

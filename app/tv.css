@@ -193,3 +193,5 @@
 .quest.open.has-opts .letter { width: calc(var(--u) * 5); height: calc(var(--u) * 5); font-size: calc(var(--u) * 3.2); }
 .quest.open.has-opts .note { font-size: calc(var(--u) * 2.1); }
 .board aside { padding-top: calc(var(--u) * 3); gap: calc(var(--u) * 1.6); }
+.board h1:has(+ .story) { margin-bottom: calc(var(--u) * .5); }
+.story { font-size: calc(var(--u) * 2.3); font-weight: 700; color: var(--zlata); margin-bottom: calc(var(--u) * 1.2); }

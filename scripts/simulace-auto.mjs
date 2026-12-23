@@ -53,7 +53,7 @@ while (Date.now() - t0 < 400000) {
       }
       for (const [i, t] of teams.entries()) await call(`${G}/answer`, { json: { qid: q.id, value: s.round.tiebreak ? String(900 + i * 60) : i === 2 && s.q ? "" : q.answer, sent: true, by: t.n }, headers: t.h });
       const w = (await call(`${G}?role=screen`)).d;
-      if (w.seq === s.seq) ok(w.deadline - w.now < 4000, `odpověděli všichni, zbývá ${((w.deadline - w.now) / 1000).toFixed(1)} s`);
+      if (w.seq === s.seq) ok(w.deadline - w.now < 25000, `odpověděli všichni, čeká se jen na dočtení, ${((w.deadline - w.now) / 1000).toFixed(1)} s`);
     }
     if (s.phase === "final" && s.nextAt === null) break;
   }

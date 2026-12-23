@@ -200,6 +200,8 @@ export interface BaseView {
   nextAt: number | null;
   held: boolean;
   isBreak: boolean;
+  /** první kolo po přestávce */
+  afterBreak: boolean;
   /** týmy, které potvrdily připravenost nebo odeslaly odpověď */
   ready: string[];
   /** názvy kol pro mapu večera */
