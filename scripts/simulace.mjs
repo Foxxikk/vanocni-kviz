@@ -23,7 +23,7 @@ const teams = [];
 await Promise.all(Array.from({ length: TEAMS }, async (_, i) => {
   const r = await call(`${G}/join`, { json: { name: `Tým ${i + 1}`, member: `Kapitán ${i + 1}` } });
   ok(r.s === 200, `založení týmu ${r.s}`);
-  teams.push({ id: r.d.teamId, secret: r.d.secret, i, skill: 0.25 + i * 0.09, exp: 0, joker: null });
+  teams.push({ id: r.d.teamId, secret: r.d.secret, i, skill: 0.25 + i * 0.09, exp: 0 });
 }));
 teams.sort((a, b) => a.i - b.i);
 ok((await call(`${G}/join`, { json: { name: "tym 1", member: "x" } })).s === 409, "stejné jméno týmu");
@@ -51,10 +51,7 @@ while (v.hasNext) {
   if (steps % 7 === 3) { const [a, b] = await Promise.all([1, 2].map(() => call(`${G}/host`, { json: { action: "next", seq }, headers: H }))); ok([a.s, b.s].sort().join() === "200,409", `dvojklik ${a.s},${b.s}`); v = await host(); steps++; }
   else await next();
   const round = v.rounds.find((r) => r.id === v.round?.id);
-  if (v.phase === "intro") {
-    const t = teams[v.roundNo - 1];
-    if (t) { const r = await call(`${G}/joker`, { json: { on: true }, headers: { "x-team": t.secret } }); ok(r.s === 200, "žolík"); t.joker = round.id; ok((await call(`${G}/host`, { json: { action: "nesmysl" }, headers: H })).s === 400, "neznámý příkaz"); }
-  }
+  if (v.phase === "intro" && v.roundNo === 1) ok((await call(`${G}/host`, { json: { action: "nesmysl" }, headers: H })).s === 400, "neznámý příkaz");
   if (v.phase === "question") {
     const q = round.questions[v.q];
     truth.set(q.id, q);
@@ -64,11 +61,11 @@ while (v.hasNext) {
       const r = await call(`${G}/answer`, { json: { qid: q.id, value, by: "bot" }, headers: { "x-team": t.secret } });
       ok(r.s === 200, `odpověď ${r.s} ${JSON.stringify(r.d)}`);
       (t.ans ??= {})[q.id] = value;
-      if (q.type !== "closest" && good) t.exp += t.joker === round.id ? 2 : 1;
+      if (q.type !== "closest" && good) t.exp += 1;
     }));
     if (q.type === "closest" && !round.tiebreak) {
       const d = teams.map((t) => ({ t, d: Math.abs(num(t.ans[q.id]) - num(q.answer)) }));
-      for (const x of d) { const better = new Set(d.filter((y) => y.d < x.d).map((y) => y.d + ":" + y.t.id)).size; x.t.exp += Math.max(0, 3 - better) * (x.t.joker === round.id ? 2 : 1); }
+      for (const x of d) { const better = new Set(d.filter((y) => y.d < x.d).map((y) => y.d + ":" + y.t.id)).size; x.t.exp += Math.max(0, 3 - better); }
     }
     const future = round.questions[v.q + 1];
     if (future) ok((await call(`${G}/answer`, { json: { qid: future.id, value: "x" }, headers: { "x-team": teams[0].secret } })).s === 409, "odpověď na budoucí otázku");

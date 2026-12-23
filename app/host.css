@@ -118,8 +118,7 @@
   .teams-tab thead { display: none; }
   .teams-tab tr { border-top: 2px solid var(--linka); padding: 8px 0; }
   .teams-tab td { border: 0; padding: 4px 0; }
-  .teams-tab td:nth-child(3)::before { content: "Žolík: "; }
-  .teams-tab td:nth-child(4)::before { content: "Body: "; }
+  .teams-tab td:nth-child(3)::before { content: "Body: "; }
   .ed-round > header { flex-wrap: wrap; }
   .ed-title { order: -1; flex-basis: 100%; }
   .ed-round .switch { margin-right: auto; }
@@ -157,6 +156,8 @@
 .stepper button:disabled { opacity: .35; }
 .stepper b { min-width: 4.2em; text-align: center; font: 400 22px var(--display); }
 .check { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+.check small { display: block; font-weight: 500; font-size: 16px; color: var(--tlum); }
+.auto-set h2 { margin-bottom: 0; font-size: 22px; }
 .check input { width: 26px; height: 26px; accent-color: var(--zelena); }
 .voices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .voices button { background: #fff; border: 3px solid var(--linka); border-radius: 14px; padding: 10px 12px; text-align: center; }

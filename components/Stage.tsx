@@ -78,7 +78,8 @@ export function Stage({ view }: { view: ScreenView }) {
         <div className="tags">
           {view.teams.map((t) => {
             const spec = boats.find((b) => b.id === t.id)!;
-            if (shot === "podium" && !spec.place) return null;
+            // jméno právě vyhlášeného týmu je velké na kartě pod stupni
+            if (shot === "podium" && (!spec.place || spec.place === view.shownRanks[view.shownRanks.length - 1])) return null;
             return (
               <div key={t.id} className="tag" ref={(el) => { if (el) els.current.set(t.id, el); else els.current.delete(t.id); }} style={{ "--c": spec.color } as React.CSSProperties}>
                 {mode === "flat" && <BoatPic color={t.color} emoji={t.emoji} />}

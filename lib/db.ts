@@ -86,7 +86,7 @@ export async function fetchGame(sql: Sql, code: string): Promise<GameData | null
   const [row] = await sql`
     select code, title, key_hash, version, rounds_rev, rounds, state,
       coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'emoji', t.emoji, 'color', t.color, 'secret', t.secret,
-        'joker', t.joker, 'bonus', t.bonus, 'ready', t.ready, 'wave', t.wave, 'members', t.members) order by t.created_at, t.id) from teams t where t.code = games.code), '[]') as teams,
+        'bonus', t.bonus, 'ready', t.ready, 'wave', t.wave, 'members', t.members) order by t.created_at, t.id) from teams t where t.code = games.code), '[]') as teams,
       coalesce((select jsonb_agg(jsonb_build_object('team_id', a.team_id, 'qid', a.qid, 'value', a.value, 'by_name', a.by_name,
         'override', a.override, 'sent', a.sent)) from answers a where a.code = games.code), '[]') as answers,
       coalesce((select jsonb_agg(jsonb_build_object('team_id', n.team_id, 'member', n.member, 'prompt', n.prompt, 'text', n.text)) from notes n where n.code = games.code), '[]') as notes

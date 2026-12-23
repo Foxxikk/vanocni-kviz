@@ -15,7 +15,16 @@ SAY = json.load(open(os.path.join(ROOT, "scripts/hlas/vyslovnost.json"), encodin
 LETTER = dict(A="Á", B="Bé", C="Cé", D="Dé", E="É", F="Ef")
 
 
+ONES = "nula jeden dva tři čtyři pět šest sedm osm devět deset jedenáct dvanáct třináct čtrnáct patnáct šestnáct sedmnáct osmnáct devatenáct".split()
+TENS = "_ _ dvacet třicet čtyřicet padesát šedesát sedmdesát osmdesát devadesát".split()
+
+
+def number(n):
+    return ONES[n] if n < 20 else TENS[n // 10] + (" " + ONES[n % 10] if n % 10 else "")
+
+
 def spoken(t):
+    t = re.sub(r"^Mají (\d+) ", lambda m: f"Mají {number(int(m[1]))} ", t)
     for a in sorted(SAY, key=len, reverse=True):
         t = t.replace(a, SAY[a])
     t = re.sub(r"(?<!\w)([A-F]): ", lambda m: LETTER[m[1]] + ", ", t)
@@ -44,7 +53,7 @@ def main():
         import torch
         from omnivoice import OmniVoice
         torch.manual_seed(int(os.environ.get("SEED", 1)))
-        model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cpu", dtype=torch.float32)
+        model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cpu", dtype=torch.bfloat16)
         prompt = model.create_voice_clone_prompt(ref_audio=rest[0], ref_text=rest[1])
         make = lambda t: (model.generate(text=t, language="cs", voice_clone_prompt=prompt, num_step=32)[0], model.sampling_rate)
     for i, x in enumerate(lines):

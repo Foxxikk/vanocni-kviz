@@ -1,6 +1,6 @@
 import { parseNumber, textMatches } from "./judge";
 import type {
-  BaseView, BoardRow, GameData, GameState, HostView, Phase, PublicQuestion, Question, Reveal, Round, ScreenView, TeamRow, TeamView,
+  BaseView, BoardRow, Summary, GameData, GameState, HostView, Phase, PublicQuestion, Question, Reveal, Round, ScreenView, TeamRow, TeamView,
 } from "./types";
 
 export const LASTCALL_SECONDS = 60;
@@ -57,8 +57,8 @@ function enter(g: GameData, step: Step): GameState {
   return next;
 }
 
-/** Jak dlouho trvá text přečíst nahlas. */
-const readMs = (...parts: (string | undefined)[]) => (parts.join(" ").length / 14) * 1000;
+/** Jak dlouho trvá text přečíst nahlas, podle délky skutečných nahrávek i s písmeny možností. */
+const readMs = (...parts: (string | undefined)[]) => (parts.join(" ").length / 11) * 1000 + parts.length * 400;
 
 /** Přestávka je při pořadí po prostředním kole. */
 function breakHere(g: GameData, s: GameState): boolean {
@@ -80,10 +80,10 @@ export function schedule(g: GameData, s: GameState) {
       return;
     }
     case "intro":
-      s.nextAt = now + 22000 + readMs(round?.intro);
+      s.nextAt = now + 9000 + readMs(round?.title, round?.intro);
       return;
     case "question":
-      s.deadline = now + (round?.seconds || 45) * 1000 + readMs(q?.text, ...(q?.options ?? []));
+      s.deadline = now + (round?.seconds || 45) * 1000 + (q?.audio ? 0 : readMs(q?.text, ...(q?.type === "choice" ? q.options ?? [] : [])));
       s.nextAt = s.deadline + 1500;
       if (q?.audio) s.play = 1;
       return;
@@ -100,14 +100,14 @@ export function schedule(g: GameData, s: GameState) {
       s.nextAt = now + (breakHere(g, s) ? s.auto.pause * 60000 : 15000);
       return;
     case "final":
-      s.nextAt = s.q >= finalRanks({ ...g, state: s }).length ? null : now + 9000;
+      s.nextAt = s.q >= finalRanks({ ...g, state: s }).length ? null : now + (s.q ? 15000 : 9000);
   }
 }
 
 export function readyTeams(g: GameData, s: GameState = g.state): string[] {
   const q = s.phase === "question" ? g.rounds.find((r) => r.id === s.r)?.questions[s.q] : null;
   return g.teams
-    .filter((t) => (q ? g.answers.some((a) => a.team_id === t.id && a.qid === q.id && a.sent) : t.ready === s.seq || (s.phase === "intro" && t.joker === s.r)))
+    .filter((t) => (q ? g.answers.some((a) => a.team_id === t.id && a.qid === q.id && a.sent) : t.ready === s.seq))
     .map((t) => t.id);
 }
 
@@ -234,11 +234,11 @@ export function computeBoard(g: GameData): BoardRow[] {
     let total = t.bonus;
     let gained = 0;
     for (const { r, pts } of perRound) {
-      const p = (pts.get(t.id) ?? 0) * (t.joker === r.id ? 2 : 1);
+      const p = pts.get(t.id) ?? 0;
       total += p;
       if (r.id === last) gained = p;
     }
-    return { teamId: t.id, total, gained, before: total - gained, joker: !!last && t.joker === last, rank: 0, d: dist(t) };
+    return { teamId: t.id, total, gained, before: total - gained, rank: 0, d: dist(t) };
   });
   rows.sort((a, b) => b.total - a.total || a.d - b.d);
   rows.forEach((r, i) => {
@@ -246,6 +246,25 @@ export function computeBoard(g: GameData): BoardRow[] {
     r.rank = p && p.total === r.total && p.d === r.d ? p.rank : i + 1;
   });
   return rows.map(({ d: _d, ...r }) => r);
+}
+
+/** V čem byl který tým silný. */
+function summarize(g: GameData): Summary[] {
+  const rounds = mainRounds(g.rounds).filter((r) => g.state.done.includes(r.id));
+  const scored = rounds.map((r) => ({ r, qs: r.questions.map((q) => ({ q, s: scoreQuestion(g, q) })) }));
+  return computeBoard(g).map((row) => {
+    const got = (s: ReturnType<typeof scoreQuestion>) => s.get(row.teamId)?.points ?? 0;
+    const per = scored.map(({ r, qs }) => ({
+      title: r.title, points: qs.reduce((n, x) => n + got(x.s), 0), max: qs.reduce((n, x) => n + (x.q.type === "closest" ? 3 : 1), 0),
+    }));
+    const best = per.filter((x) => x.points > 0).sort((a, b) => b.points / b.max - a.points / a.max || b.points - a.points)[0];
+    const all = scored.flatMap((x) => x.qs);
+    return {
+      teamId: row.teamId, rank: row.rank, total: row.total, best: best?.title ?? null, bestPoints: best?.points ?? 0, bestMax: best?.max ?? 0,
+      correct: all.filter((x) => got(x.s) > 0).length, count: all.length,
+      solo: g.teams.length < 2 ? 0 : all.filter((x) => x.q.type !== "closest" && got(x.s) > 0 && [...x.s.values()].filter((v) => v.points > 0).length === 1).length,
+    };
+  });
 }
 
 /** Pořadí na bedně od nejnižšího k prvnímu místu. */
@@ -256,7 +275,7 @@ function finalRanks(g: GameData): number[] {
 const noteRound = (g: GameData) => g.rounds.some((r) => r.generated && r.enabled);
 
 const pub = (q: Question): PublicQuestion => ({
-  id: q.id, type: q.type, text: q.text, options: q.options, emoji: q.emoji, image: q.image, audio: q.audio, unit: q.unit,
+  id: q.id, type: q.type, text: q.text, options: q.type === "choice" ? q.options : undefined, emoji: q.emoji, image: q.image, audio: q.audio, unit: q.unit,
 });
 
 const card = (t: TeamRow) => ({ id: t.id, name: t.name, emoji: t.emoji, color: t.color, members: t.members, wave: t.wave });
@@ -303,7 +322,7 @@ export function screenView(g: GameData): ScreenView {
     question: question ? pub(question) : null,
     answered: question && phase === "question" ? g.answers.filter((a) => a.qid === question.id && a.value.trim()).map((a) => a.team_id) : [],
     noteCount: noteRound(g) ? g.notes.length : null,
-    jokers: cur ? g.teams.filter((t) => t.joker === cur.id).map((t) => t.id) : [],
+    summaries: phase === "final" ? summarize(g).filter((x) => shownRanks.includes(x.rank)) : [],
     list: phase === "lastcall" && cur ? cur.questions.map(pub) : [],
     reveal,
     shownRanks,
@@ -320,7 +339,8 @@ export function teamView(g: GameData, team: TeamRow): TeamView {
     ...b,
     board: phase === "board" || finalShown ? computeBoard(g) : [],
     // body za rozehrané kolo se přičtou až s pořadím, dřív by prozradily výsledek
-    me: { ...card(team), joker: team.joker, total: phase === "final" && !finalShown ? 0 : computeBoard(g).find((b) => b.teamId === team.id)?.total ?? 0 },
+    me: { ...card(team), total: phase === "final" && !finalShown ? 0 : computeBoard(g).find((b) => b.teamId === team.id)?.total ?? 0 },
+    summary: finalShown ? summarize(g).find((x) => x.teamId === team.id) ?? null : null,
     noted: noteRound(g) ? g.notes.filter((n) => n.team_id === team.id).map((n) => n.member) : null,
     open: open.length > 0,
     questions: (cur?.questions.slice(0, count) ?? []).map((x, i) => {
@@ -392,7 +412,7 @@ export function hostView(g: GameData): HostView {
     ...s,
     board,
     rounds: g.rounds, roundsRev: g.rounds_rev,
-    hostTeams: g.teams.map((t) => ({ ...card(t), bonus: t.bonus, joker: t.joker })),
+    hostTeams: g.teams.map((t) => ({ ...card(t), bonus: t.bonus })),
     marks,
     problems: findProblems(g.rounds),
     hasNext: !!next, hasPrev: i > 0,

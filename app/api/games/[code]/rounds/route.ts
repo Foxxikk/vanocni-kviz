@@ -23,7 +23,7 @@ function parse(input: unknown): Round[] {
     questions: (Array.isArray(r?.questions) ? r.questions.slice(0, 40) : []).map((q: Record<string, unknown>): Question => ({
       id: unique(q?.id), type: TYPES.includes(q?.type as QType) ? (q.type as QType) : "text",
       text: clean(q?.text, 300), answer: clean(q?.answer, 120),
-      options: q?.type === "choice" && Array.isArray(q.options) ? q.options.slice(0, 6).map((o) => clean(o, 80)).filter(Boolean) : undefined,
+      options: (q?.type === "choice" || q?.type === "text") && Array.isArray(q.options) ? q.options.slice(0, 6).map((o) => clean(o, 80)).filter(Boolean) : undefined,
       accept: Array.isArray(q?.accept) ? q.accept.slice(0, 20).map((o) => clean(o, 80)).filter(Boolean) : undefined,
       note: opt(q?.note, 300), emoji: opt(q?.emoji, 40), image: opt(id(q?.image), 40),
       audio: opt(String(q?.audio ?? "").replace(/[^\w:-]/g, ""), 50), unit: opt(q?.unit, 20),

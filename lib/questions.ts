@@ -5,13 +5,15 @@ export const DEFAULT_TITLE = "Vánoční kvíz u Kolibů";
 type Q = Omit<Question, "id">;
 const choice = (text: string, options: string[], answer: string, note?: string, extra: Partial<Q> = {}): Q => ({ type: "choice", text, options, answer, note, ...extra });
 const text = (t: string, answer: string, accept: string[] = [], note?: string, extra: Partial<Q> = {}): Q => ({ type: "text", text: t, answer, accept, note, ...extra });
+/** Otázka, která jde hrát s možnostmi i jako psaná (přepínač před startem). `wrong` jsou tři špatné možnosti. */
+const both = (t: string, answer: string, wrong: string[], accept: string[], note?: string, extra: Partial<Q> = {}): Q => ({ type: "choice", text: t, options: [answer, ...wrong], answer, accept, note, ...extra });
 const bool = (t: string, yes: boolean, note?: string): Q => ({ type: "bool", text: t, answer: yes ? "ano" : "ne", note });
 const near = (t: string, answer: string, unit: string, note?: string): Q => ({ type: "closest", text: t, answer, unit, note });
 
 const seed: (Omit<Round, "questions" | "id"> & { id: string; questions: Q[] })[] = [
   {
     id: "doma", title: "Vánoce u nás doma", seconds: 40, enabled: true,
-    intro: "Na rozehřátí české zvyky. Vybíráte ze čtyř možností.",
+    intro: "Na rozehřátí české zvyky a tradice.",
     questions: [
       choice("Co podle tradice uvidí ten, kdo celý Štědrý den drží půst?", ["Zlaté prasátko", "Stříbrnou rybku", "Bílého jelena", "Perníkového koně"], "Zlaté prasátko"),
       choice("Rozkrojíte jablko napříč. Jaký tvar jádřince slibuje zdraví po celý rok?", ["Hvězda", "Křížek", "Kolečko", "Srdce"], "Hvězda", "Křížek naopak věštil nemoc, nebo ještě něco horšího."),
@@ -24,49 +26,63 @@ const seed: (Omit<Round, "questions" | "id"> & { id: string; questions: Q[] })[]
     ],
   },
   {
-    id: "svet", title: "Vánoce za hranicemi", seconds: 50, enabled: true,
-    intro: "Teď už bez nápovědy. Odpovědi píšete, na háčcích a čárkách nesejde.",
+    id: "svet", title: "Vánoce za hranicemi", seconds: 40, enabled: true,
+    intro: "Vyrážíme na cesty. Víte, jak se slaví jinde ve světě?",
     questions: [
-      text("Ve které zemi si lidé na Vánoce objednávají kyblík smaženého kuřete z KFC?", "Japonsko", ["Japan"], "Zvyk odstartovala reklamní kampaň v 70. letech."),
-      text("Která země každý rok daruje Londýnu strom na Trafalgarské náměstí?", "Norsko", ["Norway"], "Je to poděkování za pomoc za druhé světové války, chodí od roku 1947."),
-      text("Které zemi patří Vánoční ostrov v Indickém oceánu?", "Austrálie", ["Australia"], "Jméno mu dal kapitán lodi, která kolem něj plula na Boží hod roku 1643."),
-      text("Jak se jmenuje čarodějnice, která v Itálii nosí dětem dárky na Tři krále?", "Befana", ["La Befana"]),
-      text("Které obří zvíře ze slámy staví každý rok ve švédském městě Gävle?", "Kozel", ["Koza", "Kozla", "Vánoční kozel"], "Vandalové ho zapalují tak často, že se na jeho přežití uzavírají sázky."),
-      text("Které německé město proslavila vánoční štóla?", "Drážďany", ["Dresden"], "Každý rok tam pečou i obří štólu, kterou vezou městem na voze."),
-      text("Ve které zemi nosí dárky třináct skřítků, kteří přicházejí jeden po druhém?", "Island", ["Iceland"], "Jmenují se třeba Lžícolízač nebo Bouchač dveřmi."),
-      text("Ve kterém finském městě na polárním kruhu má oficiální kancelář Santa Claus?", "Rovaniemi", ["Laponsko", "Rovanijemi"]),
+      both("Ve které zemi si lidé na Vánoce objednávají kyblík smaženého kuřete z KFC?", "Japonsko", ["Čína", "Jižní Korea", "Filipíny"], ["Japan"], "Zvyk odstartovala reklamní kampaň v 70. letech."),
+      both("Která země každý rok daruje Londýnu strom na Trafalgarské náměstí?", "Norsko", ["Švédsko", "Finsko", "Dánsko"], ["Norway"], "Je to poděkování za pomoc za druhé světové války, chodí od roku 1947."),
+      both("Které zemi patří Vánoční ostrov v Indickém oceánu?", "Austrálie", ["Velká Británie", "Indonésie", "Nový Zéland"], ["Australia"], "Jméno mu dal kapitán lodi, která kolem něj plula na Boží hod roku 1643."),
+      both("Jak se jmenuje čarodějnice, která v Itálii nosí dětem dárky na Tři krále?", "Befana", ["Perchta", "Lucia", "Baba Jaga"], ["La Befana"]),
+      both("Které obří zvíře ze slámy staví každý rok ve švédském městě Gävle?", "Kozel", ["Sob", "Medvěd", "Kůň"], ["Koza", "Kozla", "Vánoční kozel"], "Vandalové ho zapalují tak často, že se na jeho přežití uzavírají sázky."),
+      both("Které německé město proslavila vánoční štóla?", "Drážďany", ["Norimberk", "Mnichov", "Lipsko"], ["Dresden"], "Každý rok tam pečou i obří štólu, kterou vezou městem na voze."),
+      both("Ve které zemi nosí dárky třináct skřítků, kteří přicházejí jeden po druhém?", "Island", ["Norsko", "Irsko", "Estonsko"], ["Iceland"], "Jmenují se třeba Lžícolízač nebo Bouchač dveřmi."),
+      both("Ve kterém finském městě na polárním kruhu má oficiální kancelář Santa Claus?", "Rovaniemi", ["Helsinky", "Oulu", "Tampere"], ["Laponsko", "Rovanijemi"]),
     ],
   },
   {
-    id: "emoji", title: "Emoji kino", seconds: 50, enabled: true,
-    intro: "Na plátně uvidíte obrázky. Napište, který film nebo pohádka se za nimi schovává.",
+    id: "emoji", title: "Emoji kino", seconds: 40, enabled: true,
+    intro: "Na plátně uvidíte obrázky. Který film nebo pohádka se za nimi schovává?",
     questions: [
-      text("Která pohádka to je?", "Tři oříšky pro Popelku", ["Popelka", "3 oříšky pro Popelku", "Tři oříšky"], "Premiéru měla v roce 1973.", { emoji: "3️⃣ 🌰 👠" }),
-      text("Která pohádka to je?", "Mrazík", [], "Točilo se hlavně poblíž Moskvy a na poloostrově Kola.", { emoji: "🥶 👴 🌲" }),
-      text("Který film to je?", "Sám doma", ["Home Alone"], undefined, { emoji: "👦 🏠 😱" }),
-      text("Která pohádka to je?", "S čerty nejsou žerty", ["S čerty nejsou zerty"], undefined, { emoji: "😈 😈 🚫 😂" }),
-      text("Který film to je?", "Ledové království", ["Frozen"], undefined, { emoji: "❄️ 👸 ⛄" }),
-      text("Která pohádka to je?", "Byl jednou jeden král", ["Sůl nad zlato"], "Jan Werich si v ní zahrál krále a Vlasta Burian rádce Atakdále.", { emoji: "👑 🧂 ❤️" }),
-      text("Který film to je?", "Pelíšky", [], "Odehrává se v letech 1967 a 1968.", { emoji: "🛏️ 🛏️ 🥄 🎄" }),
-      text("Která pohádka to je?", "Anděl Páně", ["Anděl Páně 2"], undefined, { emoji: "😇 ☁️ 🍎" }),
+      both("Která pohádka to je?", "Tři oříšky pro Popelku", ["Pyšná princezna", "Šíleně smutná princezna", "Princezna se zlatou hvězdou"], ["Popelka", "3 oříšky pro Popelku", "Tři oříšky"], "Premiéru měla v roce 1973.", { emoji: "3️⃣ 🌰 👠" }),
+      both("Která pohádka to je?", "Mrazík", ["Sněhová královna", "Dařbuján a Pandrhola", "Princ Bajaja"], [], "Točilo se hlavně poblíž Moskvy a na poloostrově Kola.", { emoji: "🥶 👴 🌲" }),
+      both("Který film to je?", "Sám doma", ["Grinch", "Polární expres", "Vánoční prázdniny"], ["Home Alone"], undefined, { emoji: "👦 🏠 😱" }),
+      both("Která pohádka to je?", "S čerty nejsou žerty", ["Čert ví proč", "Dařbuján a Pandrhola", "Anděl Páně"], ["S čerty nejsou zerty"], undefined, { emoji: "😈 😈 🚫 😂" }),
+      both("Který film to je?", "Ledové království", ["Doba ledová", "Na vlásku", "Grinch"], ["Frozen"], undefined, { emoji: "❄️ 👸 ⛄" }),
+      both("Která pohádka to je?", "Byl jednou jeden král", ["Císařův pekař", "Pyšná princezna", "Šíleně smutná princezna"], ["Sůl nad zlato"], "Jan Werich si v ní zahrál krále a Vlasta Burian rádce Atakdále.", { emoji: "👑 🧂 ❤️" }),
+      both("Který film to je?", "Pelíšky", ["Vesničko má středisková", "Na samotě u lesa", "Pupendo"], [], "Odehrává se v letech 1967 a 1968.", { emoji: "🛏️ 🛏️ 🥄 🎄" }),
+      both("Která pohádka to je?", "Anděl Páně", ["Čert ví proč", "S čerty nejsou žerty", "Mrazík"], ["Anděl Páně 2"], undefined, { emoji: "😇 ☁️ 🍎" }),
     ],
   },
   {
     id: "melodie", title: "Poznej melodii", seconds: 45, enabled: true,
     intro: "Hraje hrací skříňka. Zpívat u stolu je dovoleno, napovídat vedlejšímu týmu ne.",
     questions: [
-      text("Jak se jmenuje tahle písnička?", "Rolničky", ["Jingle Bells", "Rolničky, rolničky"], undefined, { audio: "jingle" }),
-      text("Která koleda to je?", "Tichá noc", ["Silent Night", "Stille Nacht", "Tichá noc, svatá noc"], "Poprvé zazněla v roce 1818 v rakouském Oberndorfu.", { audio: "silent" }),
-      text("Která koleda to je?", "Narodil se Kristus Pán", ["Narodil se Kristus"], "Patří k nejstarším českým koledám, pochází z 15. století.", { audio: "narodil" }),
-      text("Která písnička to je?", "We Wish You a Merry Christmas", ["We wish you", "Merry Christmas", "Přejeme vám veselé Vánoce"], undefined, { audio: "wish" }),
-      text("Která německá písnička to je?", "O Tannenbaum", ["Ó Tannenbaum", "Tannenbaum", "Oh Tannenbaum", "Ó jedličko", "O Christmas Tree"], undefined, { audio: "tannenbaum" }),
-      text("O kterém českém světci zpívají Angličané tuhle koledu?", "Svatý Václav", ["Václav", "sv. Václav", "Wenceslas", "kníže Václav"], "Jmenuje se Good King Wenceslas, česky Dobrý král Václav.", { audio: "wenceslas" }),
+      choice("Jak se jmenuje tahle písnička?", ["Rolničky", "We Wish You a Merry Christmas", "O Tannenbaum", "Tichá noc"], "Rolničky", undefined, { audio: "jingle" }),
+      choice("Která koleda to je?", ["Tichá noc", "Narodil se Kristus Pán", "Nesem vám noviny", "Půjdem spolu do Betléma"], "Tichá noc", "Poprvé zazněla v roce 1818 v rakouském Oberndorfu.", { audio: "silent" }),
+      choice("Která koleda to je?", ["Narodil se Kristus Pán", "Tichá noc", "Štědrý večer nastal", "Veselé vánoční hody"], "Narodil se Kristus Pán", "Patří k nejstarším českým koledám, pochází z 15. století.", { audio: "narodil" }),
+      choice("Která písnička to je?", ["We Wish You a Merry Christmas", "Jingle Bells", "Joy to the World", "Deck the Halls"], "We Wish You a Merry Christmas", undefined, { audio: "wish" }),
+      choice("Která německá písnička to je?", ["O Tannenbaum", "Stille Nacht", "Kling, Glöckchen", "Leise rieselt der Schnee"], "O Tannenbaum", undefined, { audio: "tannenbaum" }),
+      choice("O kterém českém světci zpívají Angličané tuhle koledu?", ["Svatý Václav", "Svatý Vojtěch", "Karel IV.", "Svatý Prokop"], "Svatý Václav", "Jmenuje se Good King Wenceslas, česky Dobrý král Václav.", { audio: "wenceslas" }),
       choice("Ze které země pochází melodie téhle koledy?", ["Z Ukrajiny", "Z Irska", "Ze Švédska", "Ze Španělska"], "Z Ukrajiny", "Je to Ščedryk Mykoly Leontovyče, svět ho zná jako Carol of the Bells.", { audio: "bells" }),
       choice("Jak se jmenuje tahle koleda?", ["Joy to the World", "Deck the Halls", "The First Noel", "O Holy Night"], "Joy to the World", undefined, { audio: "joy" }),
     ],
   },
   {
-    id: "kdo", title: "Kdo to napsal?", seconds: 30, enabled: true, generated: true,
+    id: "cajanovi", title: "Po stopách Čajanů", seconds: 45, enabled: true,
+    intro: "Rodinné kolo podle rodokmenu. Čajanové, Holzerovi a Heroudkové, jak je zapsali v matrikách.",
+    questions: [
+      choice("Ze které valašské obce pocházejí Čajanové?", ["Velké Karlovice", "Rožnov pod Radhoštěm", "Frenštát pod Radhoštěm", "Vsetín"], "Velké Karlovice", "V matrikách jsou to tesaři, podruzi a pasekáři."),
+      choice("V roce 1909 se ve Velkých Karlovicích ženil tesař Michal Čajan. Kolik let bylo nevěstě Anně Třetinové?", ["Sedmnáct", "Dvacet jedna", "Dvacet pět", "Třicet"], "Sedmnáct", "Tatínek musel se svatbou souhlasit před dvěma svědky. Nejspíš jsou to naši předkové, potvrzené to ale ještě není."),
+      choice("František Kadlec ze Švábenic v roce 1869 povolil svatbu své dceři. Jak souhlas podepsal?", ["Třemi křížky", "Otiskem palce", "Voskovou pečetí", "Kresbou pluhu"], "Třemi křížky", "Psát neuměl. Dceři Marianně bylo dvacet a tehdy ještě nebyla plnoletá."),
+      choice("František Heroudek byl ve Švábenicích čtvrtláník. Co to znamená?", ["Měl čtvrtinu lánu půdy", "Odváděl čtvrtinu úrody", "Byl čtvrtý syn v rodině", "Pracoval čtyři dny v týdnu"], "Měl čtvrtinu lánu půdy", "Jeho tchán František Kadlec byl podle svatebního zápisu pololáník, měl tedy půl lánu."),
+      choice("Alois Heroudek byl ze Švábenic, ale v roce 1905 se ženil jinde. Kde?", ["V Paskově u Ostravy", "Ve Vídni", "V Olomouci", "V Kroměříži"], "V Paskově u Ostravy", "Pracoval tam jako dělník. Vzal si Terezii Klimundovou, dceru horníka."),
+      choice("Karel Holzer si v lednu 1940 vzal Ludmilu Heroudkovou. Čím se tehdy živil?", ["Byl řeznický dělník", "Byl kovář", "Byl listonoš", "Byl mlynář"], "Byl řeznický dělník", "Pracoval ve Vyškově, narodil se v Moravských Prusích."),
+      choice("Karlův tatínek Antonín Holzer je v matrice zapsaný jako výměnkář. Kdo to byl?", ["Hospodář, který už předal statek", "Majitel směnárny", "Obchodník s koňmi", "Podomní prodavač"], "Hospodář, který už předal statek", "Na výměnku dožíval u mladých, kteří hospodářství převzali."),
+      near("Ve kterém roce se narodila Terezie Klimundová, maminka Ludmily Heroudkové?", "1879", "", "Přišla na svět 30. dubna v Moravské Ostravě a ještě ten den ji pokřtili."),
+    ],
+  },
+  {
+    id: "kdo", title: "Kdo to napsal?", seconds: 30, enabled: false, generated: true,
     intro: "Před hrou jste něco prozradili telefonu. Teď hádejte, kdo z rodiny co napsal.",
     questions: [],
   },
@@ -87,13 +103,13 @@ const seed: (Omit<Round, "questions" | "id"> & { id: string; questions: Q[] })[]
     ],
   },
   {
-    id: "rok2026", title: "Co přinesl rok 2026", seconds: 50, enabled: true,
+    id: "rok2026", title: "Co přinesl rok 2026", seconds: 40, enabled: true,
     intro: "Kdo sledoval zprávy a sport, má teď výhodu.",
     questions: [
-      text("Kdo se v roce 2026 stal mistrem světa ve fotbale?", "Španělsko", ["Španělé", "Spain"], "Ve finále porazili Argentinu 1:0 po prodloužení."),
+      both("Kdo se v roce 2026 stal mistrem světa ve fotbale?", "Španělsko", ["Argentina", "Francie", "Brazílie"], ["Španělé", "Spain"], "Ve finále porazili Argentinu 1:0 po prodloužení."),
       choice("Ve kterém sportu získal Metoděj Jílek olympijské zlato?", ["Rychlobruslení", "Biatlon", "Snowboarding", "Skoky na lyžích"], "Rychlobruslení", "Vyhrál desítku a na pětce přidal stříbro."),
-      text("Která země v roce 2026 vyhrála Eurovizi, poprvé v historii?", "Bulharsko", ["Bulgaria"], "Zpěvačka Dara uspěla ve Vídni s písničkou Bangaranga."),
-      text("Těžba které suroviny v Česku v únoru 2026 po bezmála 250 letech skončila?", "Černé uhlí", ["Černého uhlí", "Uhlí"], "Poslední vozík vyjel 4. února z Dolu ČSM ve Stonavě."),
+      both("Která země v roce 2026 vyhrála Eurovizi, poprvé v historii?", "Bulharsko", ["Malta", "Kypr", "Albánie"], ["Bulgaria"], "Zpěvačka Dara uspěla ve Vídni s písničkou Bangaranga."),
+      both("Těžba které suroviny v Česku v únoru 2026 po bezmála 250 letech skončila?", "Černé uhlí", ["Hnědé uhlí", "Uran", "Železná ruda"], ["Černého uhlí", "Uhlí"], "Poslední vozík vyjel 4. února z Dolu ČSM ve Stonavě."),
       choice("Kdo vyhrál mistrovství světa v hokeji 2026?", ["Finsko", "Švýcarsko", "Kanada", "Norsko"], "Finsko", "Ve finále v Curychu porazili domácí Švýcary 1:0 v prodloužení. Norové brali bronz, svou první medaili."),
       choice("Kolik lidí obletělo v dubnu 2026 Měsíc v misi Artemis II?", ["Čtyři", "Dva", "Tři", "Šest"], "Čtyři", "Wiseman, Glover, Kochová a Kanaďan Hansen. Byli to první lidé u Měsíce po víc než padesáti letech."),
       choice("Ve kterém sportu vyhrála olympijské zlato Zuzana Maděrová?", ["Snowboarding", "Alpské lyžování", "Biatlon", "Krasobruslení"], "Snowboarding", "Paralelní obří slalom, první česká medaile na hrách."),
@@ -101,7 +117,7 @@ const seed: (Omit<Round, "questions" | "id"> & { id: string; questions: Q[] })[]
     ],
   },
   {
-    id: "rodina", title: "Rodinné kolo", seconds: 45, enabled: false,
+    id: "rodina", title: "Vaše vlastní otázky", seconds: 45, enabled: false,
     intro: "Otázky, na které vám internet neodpoví.",
     questions: [
       near("Ve kterém roce se brali babička s dědou?", "", ""),

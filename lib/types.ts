@@ -71,7 +71,6 @@ export interface TeamRow {
   emoji: string;
   color: number;
   secret: string;
-  joker: string | null;
   bonus: number;
   /** seq stavu, ve kterém tým potvrdil, že je připravený */
   ready: number;
@@ -134,8 +133,22 @@ export interface BoardRow {
   total: number;
   before: number;
   gained: number;
-  joker: boolean;
   rank: number;
+}
+
+/** Shrnutí večera jednoho týmu. */
+export interface Summary {
+  teamId: string;
+  rank: number;
+  total: number;
+  /** název kola, kde tým získal největší díl bodů */
+  best: string | null;
+  bestPoints: number;
+  bestMax: number;
+  correct: number;
+  count: number;
+  /** kolik otázek věděl jako jediný */
+  solo: number;
 }
 
 export interface Reveal {
@@ -174,15 +187,17 @@ export interface ScreenView extends BaseView {
   answered: string[];
   /** kolik lidí už napsalo větu do kola Kdo to napsal?, null = kolo se nehraje */
   noteCount: number | null;
-  jokers: string[];
   list: PublicQuestion[];
   reveal: Reveal | null;
+  /** v čem byl který tým dobrý, jen u už vyhlášených */
+  summaries: Summary[];
   /** pořadí, která už jsou ve finále odhalená */
   shownRanks: number[];
 }
 
 export interface TeamView extends BaseView {
-  me: TeamCard & { joker: string | null; total: number };
+  me: TeamCard & { total: number };
+  summary: Summary | null;
   /** členové týmu, kteří už napsali svou větu, null = kolo se nehraje */
   noted: string[] | null;
   open: boolean;
@@ -199,7 +214,7 @@ export interface TeamView extends BaseView {
 export interface HostView extends ScreenView {
   rounds: Round[];
   roundsRev: number;
-  hostTeams: (TeamCard & { bonus: number; joker: string | null })[];
+  hostTeams: (TeamCard & { bonus: number })[];
   marks: Record<string, { teamId: string; value: string; by: string; auto: boolean; ok: boolean; points: number; override: boolean | null }[]>;
   problems: string[];
   hasNext: boolean;

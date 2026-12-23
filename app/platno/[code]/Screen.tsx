@@ -23,6 +23,7 @@ export default function Screen({ code }: { code: string }) {
   const lastTick = useRef(-1);
   const played = useRef("");
   const talking = useRef<Promise<void>>(Promise.resolve());
+  const [again, setAgain] = useState(false);
   const [idle, setIdle] = useState(true);
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -104,6 +105,7 @@ export default function Screen({ code }: { code: string }) {
 
   const url = `${location.origin}/k/${code}`;
   const site = location.host;
+  const over = view.phase === "final" && view.shownRanks.includes(1);
   const round = ["question", "lastcall", "marking", "reveal"].includes(view.phase) ? view.round : null;
 
   return (
@@ -125,7 +127,6 @@ export default function Screen({ code }: { code: string }) {
             <p className="kolo">{view.roundNo}. kolo z {view.roundCount}</p>
             <h1>{nb(view.round.title)}</h1>
             <p>{nb(view.round.intro)}</p>
-            <p className="joker"><b>×2</b>{view.jokers.length ? `Žolíka vsází ${view.teams.filter((t) => view.jokers.includes(t.id)).map((t) => t.name).join(", ")}` : nb("Věříte si? Vsaďte na telefonu žolíka, kolo se vám počítá dvakrát.")}</p>
           </section>
         )}
 
@@ -140,8 +141,8 @@ export default function Screen({ code }: { code: string }) {
 
         {view.phase === "marking" && (
           <section className="banner-big">
-            <h1>Listy jsou odevzdané</h1>
-            <p>{view.auto ? "Počítáme body." : nb("Moderátor opravuje. Ideální chvíle dolít punč a sáhnout po cukroví.")}</p>
+            <h1>Čas vypršel</h1>
+            <p>{view.auto ? "Podíváme se, jak jste dopadli." : nb("Moderátor opravuje. Ideální chvíle dolít punč a sáhnout po cukroví.")}</p>
           </section>
         )}
         {round && view.phase !== "marking" && <TeamBar view={view} />}
@@ -151,11 +152,23 @@ export default function Screen({ code }: { code: string }) {
       </div>
 
       {view.held && <p className="held">Pauza</p>}
-      {view.auto && view.phase !== "lobby" && !view.isBreak && next !== null && left === null && <p className="next-in">Pokračujeme za {Math.ceil(next)} s</p>}
-      {view.auto && key && view.phase !== "lobby" && (
+      {key && view.phase !== "lobby" && (
         <nav className="tv-ctl" aria-label="Ovládání hry">
-          <button onClick={() => send(view.held ? "resume" : "hold")}>{view.held ? "Pokračovat" : "Pauza"}</button>
-          <button onClick={() => send("next", view.seq)}>Přeskočit</button>
+          {over ? (
+            <>
+              <a href={`/diplom/${code}`} target="_blank" rel="noreferrer">Diplomy</a>
+              {again
+                ? <button className="sure" onClick={() => { setAgain(false); send("reset"); }}>Opravdu smazat body a hrát znovu</button>
+                : <button onClick={() => setAgain(true)}>Hrát znovu</button>}
+              <a href="/">Nový kvíz</a>
+            </>
+          ) : (
+            <>
+              {view.auto && next !== null && left === null && !view.isBreak && <span>Dál za {Math.ceil(next)} s</span>}
+              {view.auto && <button onClick={() => send(view.held ? "resume" : "hold")}>{view.held ? "Pokračovat" : "Pauza"}</button>}
+              <button onClick={() => send("next", view.seq)}>{view.auto ? "Přeskočit" : "Dál"}</button>
+            </>
+          )}
         </nav>
       )}
       {error && <p className="tv-off" role="status">Bez spojení se serverem, zkouším znovu…</p>}
@@ -241,7 +254,7 @@ function TeamBar({ view }: { view: ScreenView }) {
         const good = res ? res.points > 0 : done.includes(t.id);
         return (
           <li key={t.id} className={good ? "good" : res ? "bad" : ""} style={{ "--c": COLORS[t.color % COLORS.length] } as React.CSSProperties}>
-            <span><b>{t.name}{view.jokers.includes(t.id) && <i>×2</i>}</b>{res && typed && <small>{res.value || "bez odpovědi"}</small>}</span>
+            <span><b>{t.name}</b>{res && typed && <small>{res.value || "bez odpovědi"}</small>}</span>
             <strong>{res ? (view.round?.tiebreak ? "" : `+${res.points}`) : good ? "✓" : ""}</strong>
           </li>
         );
@@ -262,7 +275,7 @@ function Board({ view, next }: { view: ScreenView; next: number | null }) {
             const t = view.teams.find((x) => x.id === b.teamId)!;
             return (
               <li key={b.teamId} className={b.rank === 1 && b.total > 0 ? "lead" : ""} style={{ "--c": COLORS[t.color % COLORS.length], "--p": Math.max(0, b.total) / max } as React.CSSProperties}>
-                <i>{b.rank}.</i><b>{t.name}</b><small>{b.gained > 0 && `+${b.gained}${b.joker ? " žolík" : ""}`}</small><strong>{b.total}</strong>
+                <i>{b.rank}.</i><b>{t.name}</b><small>{b.gained > 0 && `+${b.gained}`}</small><strong>{b.total}</strong>
               </li>
             );
           })}
@@ -284,11 +297,20 @@ function Final({ view }: { view: ScreenView }) {
   if (!shown.length) return <section className="banner-big over"><h1>Vyhlášení vítězů</h1><p>{nb("Zhasněte lustr, nechte svítit jen stromeček.")}</p></section>;
   const rest = view.board.filter((r) => r.rank > 3);
   const last = shown[shown.length - 1];
+  const list = view.summaries.filter((x) => x.rank === last);
   return (
     <section className="final">
       <h1>{done ? "Vítězové večera!" : `${RANKS[last]} místo`}</h1>
-      <p>{points(view.board.find((b) => b.rank === last)?.total ?? 0)}</p>
       {done && rest.length > 0 && <ol>{rest.map((r) => <li key={r.teamId}>{r.rank}. {view.teams.find((t) => t.id === r.teamId)?.name} ({r.total})</li>)}</ol>}
+      <ul className="sums">
+        {list.map((x) => (
+          <li key={x.teamId} style={{ "--c": COLORS[(view.teams.find((t) => t.id === x.teamId)?.color ?? 0) % COLORS.length] } as React.CSSProperties}>
+            <h2>{view.teams.find((t) => t.id === x.teamId)?.name}<b>{points(x.total)}</b></h2>
+            {x.best && <p>Nejlíp jim šlo kolo {nb(x.best)} ({x.bestPoints} z {x.bestMax})</p>}
+            <p>{nb(`Bodovali v ${x.correct} z ${x.count} otázek${x.solo ? `, z toho ${x.solo}× jako jediní` : ""}`)}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -134,6 +134,8 @@ function Harbor({ view, send, busy, offset, code, hostKey, openQuestions }: { vi
   const auto = view.auto;
   const set = (p: Partial<NonNullable<HostView["auto"]>>) => send("auto", { on: true, expect: 4, pause: 5, voice: true, ...auto, ...p });
   const total = view.rounds.filter((r) => r.enabled && !r.tiebreak).reduce((s, r) => s + r.questions.length, 0);
+  const flexible = view.rounds.flatMap((r) => (r.enabled ? r.questions : [])).filter((q) => q.accept && (q.options?.length ?? 0) > 1);
+  const typing = flexible.some((q) => q.type === "text");
   const steps = [
     { ok: opened, title: "Otevřete plátno na televizi", body: <><p>Notebook připojte k televizi a na plátně klepněte na Spustit plátno.</p><a className="btn red" href={`/platno/${code}`} target="_blank" rel="noreferrer" onClick={() => setOpened(true)}>Otevřít plátno</a></> },
     { ok: view.teams.length > 0 && view.teams.length >= (auto?.expect ?? 1), title: view.teams.length ? `Připojeno: ${teamsWord(view.teams.length)}` : "Nechte týmy naskenovat QR kód", body: view.teams.length
@@ -141,7 +143,7 @@ function Harbor({ view, send, busy, offset, code, hostKey, openQuestions }: { vi
       : <p>Kód svítí na plátně. Kartičky na stoly najdete v tisku.</p> },
     { ok: !view.problems.length, title: view.problems.length ? "Doplňte otázky" : `Otázky jsou připravené (${total})`, body: view.problems.length
       ? <><ul className="problems">{view.problems.slice(0, 4).map((p) => <li key={p}>{p}</li>)}</ul><button className="btn red" onClick={openQuestions}>Otevřít otázky</button></>
-      : <button className="link" onClick={openQuestions}>Upravit otázky nebo přidat rodinné kolo</button> },
+      : <button className="link" onClick={openQuestions}>Upravit otázky nebo přidat vlastní</button> },
     ...(view.noteCount === null ? [] : [{ ok: view.noteCount >= 3, title: `Svou větu napsalo: ${view.noteCount} z ${view.teams.reduce((s, t) => s + t.members.length, 0)} lidí`, body: <p>Každý na telefonu dopíše jednu větu o sobě a v jednom kole ostatní hádají, kdo ji napsal. Když se jich nesejdou aspoň tři, kolo se přeskočí.</p> }]),
   ];
   return (
@@ -175,6 +177,11 @@ function Harbor({ view, send, busy, offset, code, hostKey, openQuestions }: { vi
             <p className="hint">Odpočet se spustí, jakmile se připojí {teamsWord(auto.expect)}, a zkrátí se, když všichni na telefonu potvrdí, že jsou připravení. {next !== null && <b>Start za {Math.ceil(next)} s.</b>}</p>
           </div>
         )}
+        <div className="auto-set">
+          <h2>Jak se bude hrát?</h2>
+          <label className="check"><input type="checkbox" checked={typing} disabled={busy} onChange={(e) => send("typing", { on: e.target.checked })} /><span>Psané odpovědi<small>U {flexible.length} otázek hráči píšou místo výběru z A až D. Těžší, ale zábavnější.</small></span></label>
+          <label className="check"><input type="checkbox" checked={view.noteCount !== null} disabled={busy} onChange={(e) => send("personal", { on: e.target.checked })} /><span>Kolo Kdo to napsal?<small>Každý před startem napíše na telefonu větu o sobě a ostatní hádají autora.</small></span></label>
+        </div>
         <HostLink code={code} hostKey={hostKey} />
       </section>
     </div>
@@ -236,7 +243,6 @@ function Stage({ view, send, busy, offset }: { view: HostView; send: Send; busy:
             <p className="h-kick">{view.roundNo}. kolo z {view.roundCount}</p>
             <h2>{round.title}</h2>
             <p className="read">{round.intro}</p>
-            <p>Připomeňte žolíka, teď je poslední chvíle ho v tomhle kole vsadit. {view.jokers.length ? `Vsadili: ${view.teams.filter((t) => view.jokers.includes(t.id)).map((t) => t.name).join(", ")}.` : "Zatím nevsadil nikdo."}</p>
           </>
         )}
         {q && round && (
@@ -373,13 +379,12 @@ function Teams({ view, send, busy }: { view: HostView; send: Send; busy: boolean
       <h2>Týmy</h2>
       <p>Bonusový bod se hodí za zpěv u stolu, trestný za hledání na internetu.</p>
       <table>
-        <thead><tr><th>Tým</th><th>Hráči</th><th>Žolík</th><th>Body</th><th>Bonus</th><th /></tr></thead>
+        <thead><tr><th>Tým</th><th>Hráči</th><th>Body</th><th>Bonus</th><th /></tr></thead>
         <tbody>
           {view.hostTeams.map((t) => (
             <tr key={t.id}>
               <td><i style={{ background: COLORS[t.color] }} /><input defaultValue={t.name} maxLength={24} aria-label="Jméno týmu" onBlur={(e) => e.target.value.trim() && e.target.value !== t.name && send("rename", { teamId: t.id, name: e.target.value })} /></td>
               <td>{t.members.join(", ") || "bez telefonu"}</td>
-              <td>{t.joker ? view.rounds.find((r) => r.id === t.joker)?.title ?? "vsazený" : "v ruce"}</td>
               <td>{total(t.id)}</td>
               <td className="bonus">
                 <button disabled={busy} aria-label={`Ubrat bod týmu ${t.name}`} onClick={() => send("bonus", { teamId: t.id, delta: -1 })}>−</button>
@@ -407,7 +412,7 @@ function Teams({ view, send, busy }: { view: HostView; send: Send; busy: boolean
         <button className="btn ghost-dark" disabled={busy || title === view.title || !title.trim()}>Přejmenovat kvíz</button>
       </form>
       <h3>Začít od začátku</h3>
-      <p>Po zkoušce nanečisto smaže odpovědi, body a žolíky. Otázky zůstanou.</p>
+      <p>Po zkoušce nanečisto smaže odpovědi a body. Otázky zůstanou.</p>
       <div className="row">
         {sure === "reset" ? (
           <>

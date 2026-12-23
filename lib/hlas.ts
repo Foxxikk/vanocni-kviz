@@ -29,15 +29,19 @@ const stop = (t: string) => (/[.?!…]$/.test(t) ? t : `${t}.`);
 const ORD = ["", "První", "Druhé", "Třetí", "Čtvrté", "Páté", "Šesté", "Sedmé", "Osmé", "Deváté", "Desáté"];
 const ORD_LOC = ["", "prvním", "druhém", "třetím", "čtvrtém", "pátém", "šestém", "sedmém", "osmém", "devátém", "desátém"];
 export const MAX_SPOKEN_ROUND = ORD.length - 1;
+export const MAX_SPOKEN_POINTS = 80;
 
 export const LINES = {
   sample: "Dobrý večer, Kolibovi! Já budu dneska číst otázky. Tak ať vám to pálí.",
   welcome: "Dobrý večer a vítejte u Vánočního kvízu u Kolibů! Vezměte si telefon, naskenujte kód na obrazovce a založte tým.",
-  lastcall: "Poslední minuta! Zkontrolujte si odpovědi a odevzdejte list.",
+  lastcall: "Poslední minuta! Zkontrolujte si odpovědi, potom už je nepůjde změnit.",
   marking: "Čas vypršel. Podíváme se, jak jste dopadli.",
   who: "Kdo z vás tohle napsal?",
   breakTime: "A teď je čas na přestávku. Dolijte si, vezměte si cukroví a až budete zpátky, klepněte na telefonu.",
   tiebreak: "Máme shodu, takže rozhodne rozstřel!",
+  points: (n: number) => `Mají ${n} ${n === 1 ? "bod" : n >= 2 && n <= 4 ? "body" : "bodů"}.`,
+  best: (title: string) => `Nejlíp jim šlo kolo ${stop(title)}`,
+  solo: "A na některé otázky znali odpověď jako jediní.",
   everyone: "A věděli to všichni!",
   nobody: "Tentokrát to nevěděl nikdo.",
   over: "Je dohráno! Zhasněte lustr, přichází vyhlášení výsledků.",
@@ -48,7 +52,7 @@ export const LINES = {
   board: (n: number) => (ORD[n] ? `Takhle to vypadá po ${ORD_LOC[n]} kole.` : "Takhle to teď vypadá."),
   intro: (title: string, intro: string) => `${stop(title)} ${intro}`,
   question: (type: QType, text: string, options?: string[]) =>
-    type === "bool" ? `Pravda, nebo lež? ${text}` : options?.length ? `${text} ${options.map((o, i) => `${"ABCDEF"[i]}: ${stop(o)}`).join(" ")}` : text,
+    type === "bool" ? `Pravda, nebo lež? ${text}` : type === "choice" && options?.length ? `${text} ${options.map((o, i) => `${"ABCDEF"[i]}: ${stop(o)}`).join(" ")}` : text,
   answer: (type: QType, answer: string, note?: string) =>
     `${type === "bool" ? (answer === "Pravda" ? "Je to pravda." : "Je to lež.") : `Správně je: ${stop(answer)}`}${note ? ` ${note}` : ""}`,
 };
@@ -58,10 +62,11 @@ export interface Spoken {
   phase: Phase;
   roundNo: number;
   round: { title: string; intro: string; tiebreak: boolean; generated?: boolean } | null;
-  question: { type: QType; text: string; options?: string[] } | null;
+  question: { type: QType; text: string; options?: string[]; audio?: string } | null;
   reveal: { answer: string; note?: string; results: { points: number }[] } | null;
   isBreak: boolean;
   shownRanks: number[];
+  summaries: { rank: number; total: number; best: string | null; solo: number }[];
 }
 
 /** Nahrávky, které mají v tomhle kroku zaznít za sebou. */
@@ -71,6 +76,8 @@ export function script(v: Spoken): string[] {
     case "intro": return round ? [LINES.round(v.roundNo), LINES.intro(round.title, round.intro)] : [];
     case "question":
       if (!q || !round) return [];
+      // melodii nesmí zdržovat ani překřikovat čtení, otázka je na obrazovce
+      if (q.audio) return [];
       if (round.generated) return [LINES.who];
       return [...(round.tiebreak ? [LINES.tiebreak] : []), LINES.question(q.type, q.text, q.options)];
     case "lastcall": return [LINES.lastcall];
@@ -84,7 +91,13 @@ export function script(v: Spoken): string[] {
     case "board": return [LINES.board(v.roundNo), ...(v.isBreak ? [LINES.breakTime] : [])];
     case "final": {
       const r = v.shownRanks[v.shownRanks.length - 1];
-      return [r === 1 ? LINES.first : r === 2 ? LINES.second : r === 3 ? LINES.third : LINES.over];
+      const list = v.summaries.filter((x) => x.rank === r);
+      if (!r || !list.length) return [LINES.over];
+      const one = list.length === 1 ? list[0] : null;
+      return [
+        r === 1 ? LINES.first : r === 2 ? LINES.second : LINES.third, LINES.points(list[0].total),
+        ...(one?.best ? [LINES.best(one.best)] : []), ...(one?.solo ? [LINES.solo] : []),
+      ];
     }
     default: return [];
   }

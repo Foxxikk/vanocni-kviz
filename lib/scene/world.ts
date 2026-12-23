@@ -315,7 +315,7 @@ export class World {
       const z = 3.6, step = Math.min(4.2, (wide(21 - z) * 0.95) / n);
       all.forEach((x, i) => { const c = i - (n - 1) / 2; x.target.set(c * step, 0, z - (n > 5 ? (i % 2) * 0.7 : 0)); x.scale = Math.min(1.05, step / 2.9); x.yaw = (-c / n) * 0.5; });
     } else {
-      this.aimPos.set(0, 5.8, 20); this.aimLook.set(0, 3.7, -2);
+      this.aimPos.set(0, 5.4, 25); this.aimLook.set(0, 1.5, -2);
       const groups = new Map<number, typeof all>();
       all.forEach((x) => { const p = x.spec.place; if (p) groups.set(p, [...(groups.get(p) ?? []), x]); });
       this.podium.clear();

@@ -66,6 +66,16 @@ export const POST = handler(async (req, ctx: Ctx) => {
         await save(s);
         return;
       }
+      case "typing":
+      case "personal": {
+        if (game.state.phase !== "lobby") throw new HttpError(409, "Tohle jde měnit jen před začátkem.");
+        // otázky s možnostmi i uznávanými odpověďmi jdou hrát oběma způsoby
+        const rounds = b.action === "personal"
+          ? game.rounds.map((r) => (r.generated ? { ...r, enabled: !!b.on } : r))
+          : game.rounds.map((r) => ({ ...r, questions: r.questions.map((q) => (q.accept && (q.options?.length ?? 0) > 1 ? { ...q, type: b.on ? "text" as const : "choice" as const } : q)) }));
+        await tx`update games set rounds = ${tx.json(rounds as never)}, rounds_rev = rounds_rev + 1 where code = ${code}`;
+        return;
+      }
       case "hold": {
         const { nextAt, deadline, auto, held } = game.state;
         if (!auto || held || !nextAt) return;
@@ -123,7 +133,7 @@ export const POST = handler(async (req, ctx: Ctx) => {
       case "reset":
         await tx`delete from answers where code = ${code}`;
         if (b.teams) await tx`delete from teams where code = ${code}`;
-        else await tx`update teams set joker = null, bonus = 0, ready = 0 where code = ${code}`;
+        else await tx`update teams set bonus = 0, ready = 0 where code = ${code}`;
         // kolo z vět hráčů se před dalším startem složí znovu
         if (game.rounds.some((r) => r.generated && r.questions.length)) {
           const rounds = game.rounds.map((r) => (r.generated ? { ...r, questions: [] } : r));

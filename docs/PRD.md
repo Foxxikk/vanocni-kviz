@@ -25,7 +25,7 @@ Celý tým sdílí jeden odpovědní list. Co napíše jeden, vidí ostatní.
 ## Průběh večera
 
 1. **Připojení.** Na plátně svítí QR kód. Každý nový tým spustí na hladinu loďku ze skořápky.
-2. **Úvod kola.** Moderátor představí téma, týmy mohou vsadit žolíka.
+2. **Úvod kola.** Moderátor představí téma, všichni se nadechnou.
 3. **Otázky.** Velké písmo na klidné ploše, možnosti A až D. Dole je vidět, které týmy už odpověděly. K předchozím otázkám kola se jde vracet jako na papíře.
 4. **Poslední minuta.** Odpočet, pak se listy uzavřou.
 5. **Opravování.** Aplikace vyhodnotí odpovědi, moderátor projde zvýrazněné sporné případy.
@@ -58,7 +58,6 @@ Otázky a body mají přednost. Perníková vesnička ve 3D zůstává na úvod,
 
 - Správná odpověď je za 1 bod.
 - U odhadů bere nejbližší tým 3 body, druhý 2 a třetí 1. Stejně vzdálené tipy berou stejně.
-- Každý tým má na večer jednoho žolíka, který zdvojnásobí body z celého kola. Vsadit ho musí před první otázkou.
 - Moderátor může přidat bonusový nebo trestný bod.
 - Psané odpovědi se uznávají bez ohledu na diakritiku, velikost písmen a drobný překlep. Poslední slovo má moderátor.
 - Rozstřel je jeden odhad. Body nepřidává, jen rozhodne o pořadí.
@@ -66,9 +65,12 @@ Otázky a body mají přednost. Perníková vesnička ve 3D zůstává na úvod,
 ## Funkce MVP
 
 - **Plátno:** připojení přes QR, otázky, časomíra, hudba, odhalení, pořadí, vyhlášení
-- **Kdo to napsal?:** hráči před startem dopíšou větu o sobě, z vět se samo složí kolo a rodina hádá autory
+- **Psané odpovědi:** přepínač před startem, jinak se vybírá z A až D
+- **Kdo to napsal?:** volitelné kolo, hráči před startem dopíšou větu o sobě, z vět se samo složí kolo a rodina hádá autory
+- **Po stopách Čajanů:** rodinné kolo podle rodokmenu z matrik
+- **Shrnutí vítězů:** body, nejsilnější kolo a kolikrát tým věděl odpověď jako jediný
 - **Diplomy:** po vyhlášení se dají vytisknout pro každý tým
-- **Telefon:** založení týmu, připojení přes QR týmu, odpovídání, žolík, výsledky, práce při výpadku signálu
+- **Telefon:** založení týmu, připojení přes QR týmu, odpovídání, výsledky se shrnutím týmu, práce při výpadku signálu
 - **Auto mod:** hra bez moderátora podle počtu týmů a časovačů
 - **Moderátor:** posun hry i o krok zpět, uznávání odpovědí, bonusy, čas navíc, zadání odpovědi za tým bez telefonu, návrat na začátek po zkoušce
 - **Editor:** kola a otázky čtyř typů (výběr, psaná odpověď, pravda a lež, odhad), fotky, emoji, vlastní zvuk, vypnutí kola

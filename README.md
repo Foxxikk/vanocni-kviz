@@ -14,7 +14,7 @@ Rodinný pubquiz pro 20 až 30 lidí. Otázky běží na televizi, týmy odpoví
 ## Jak na to v den kvízu
 
 1. Na počítači otevřete úvod a zvolte **Hra běží sama**, nebo **S moderátorem**. Přepnout to jde i později. Odkaz moderátora si zkopírujte, kdo ho má, řídí hru.
-2. V záložce **Otázky** doplňte Rodinné kolo a zapněte ho.
+2. Vedle nastavení času zvolte, jestli chcete i psané odpovědi a kolo Kdo to napsal?. Vlastní otázky přidáte v záložce **Otázky**.
 3. Na televizi otevřete plátno a klepněte na **Spustit plátno** (zapne zvuk).
 4. Hráči naskenují QR. První u stolu založí tým, další se přidají.
 5. S moderátorem se jde dál jedním velkým tlačítkem dole, na počítači i mezerníkem. V auto modu nastavte počet týmů a hra se rozjede sama.

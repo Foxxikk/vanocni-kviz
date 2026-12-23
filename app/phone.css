@@ -92,12 +92,6 @@
 .burst { position: absolute; left: 50%; top: 40%; pointer-events: none; z-index: 5; }
 .burst i { position: absolute; width: 12px; height: 12px; border-radius: 4px; animation: fly 1s ease-out both; }
 @keyframes fly { from { transform: rotate(var(--a)) translateX(0) scale(1.3); } to { transform: rotate(var(--a)) translateX(calc(var(--d) * 1.6)) scale(0); } }
-.joker-card { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; width: 100%; background: linear-gradient(135deg, #7a3fc4, #4b1f8d); color: #fff; border-radius: 18px; padding: 14px 18px; box-shadow: 0 7px 0 #33115f; }
-.joker-card i { grid-row: span 2; font: 400 50px/1 var(--display); color: var(--zlata); }
-.joker-card b { font: 400 20px/1.1 var(--display); }
-.joker-card small { font-size: 16px; line-height: 1.2; }
-.joker-card.on { background: var(--zlata); color: #3b2500; box-shadow: 0 7px 0 var(--zluta-tm); }
-.joker-card.on i { color: var(--cervena); }
 .place { font-size: 40px !important; }
 .mini-board { width: 100%; text-align: left; }
 .mini-board li { display: grid; grid-template-columns: 2em 1fr auto; padding: 8px 10px; border-top: 2px solid var(--papir); font-weight: 600; border-radius: 10px; }
@@ -106,3 +100,7 @@
 .mini-board .me { background: color-mix(in srgb, var(--c) 45%, #fff); }
 .sheet { position: fixed; inset: 0; z-index: 9; background: rgba(5, 14, 40, .8); display: flex; align-items: end; justify-content: center; }
 .sheet > div { background: #fff; width: 100%; max-width: 540px; border-radius: 26px 26px 0 0; padding: 24px 20px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+.stick { position: sticky; bottom: 0; z-index: 3; margin: 0 -14px; padding: 12px 14px max(14px, env(safe-area-inset-bottom)); background: var(--noc); }
+.sum-list { width: 100%; text-align: left; font-size: 19px; }
+.sum-list li { padding: 10px 0; border-top: 2px solid var(--linka); }
