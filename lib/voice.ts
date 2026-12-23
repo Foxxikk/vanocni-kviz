@@ -41,8 +41,11 @@ export function hush() {
 export async function say(speaker: string, lines: string[]): Promise<void> {
   hush();
   const mine = turn;
-  for (const line of lines) {
-    const data = await clip(speaker, clipKey(line));
+  // další věty se stahují předem, ať mezi nimi nevznikne díra
+  const clips = lines.map((line) => clip(speaker, clipKey(line)));
+  for (const [i, c] of clips.entries()) {
+    const data = await c;
+    if (i && data) await new Promise((r) => setTimeout(r, 300));
     if (mine !== turn) return;
     if (data) await playClip(data).catch(() => {});
     if (mine !== turn) return;

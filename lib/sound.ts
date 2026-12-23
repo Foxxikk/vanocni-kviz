@@ -19,10 +19,12 @@ let stopCurrent: (() => void) | null = null;
 export async function unlockAudio(): Promise<boolean> {
   try {
     if (!ctx) {
-      ctx = new AudioContext();
+      ctx = new AudioContext({ latencyHint: "playback" });
       master = ctx.createGain();
       master.gain.value = 0.8;
-      master.connect(ctx.destination);
+      // souběh hudby, řeči a zvonků by jinak přebudil výstup a praskal
+      const limit = new DynamicsCompressorNode(ctx, { threshold: -6, knee: 4, ratio: 12, attack: 0.003, release: 0.2 });
+      master.connect(limit).connect(ctx.destination);
     }
     if (ctx.state !== "running") await ctx.resume();
     return ctx.state === "running";
@@ -138,10 +140,13 @@ export async function startCarols() {
   next();
 }
 
-let voiceSrc: AudioBufferSourceNode | null = null;
+let voice: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+/** Utne řeč krátkým ztišením, aby neluplo. */
 export function stopClip() {
-  voiceSrc?.stop();
-  voiceSrc = null;
+  if (!voice || !ctx) return;
+  voice.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+  voice.src.stop(ctx.currentTime + 0.15);
+  voice = null;
 }
 /** Přehraje jednu nahrávku hlasu, vyřeší se po jejím konci. */
 export async function playClip(data: ArrayBuffer): Promise<void> {
@@ -151,8 +156,9 @@ export async function playClip(data: ArrayBuffer): Promise<void> {
   stopClip();
   const src = ctx.createBufferSource();
   src.buffer = buffer;
-  src.connect(master);
-  voiceSrc = src;
+  const gain = ctx.createGain();
+  src.connect(gain).connect(master);
+  voice = { src, gain };
   src.start();
   carols?.gain.gain.setTargetAtTime(QUIET * 0.25, ctx.currentTime, 0.15);
   await new Promise<void>((done) => {

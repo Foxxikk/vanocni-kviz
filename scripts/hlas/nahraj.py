@@ -1,10 +1,10 @@
 """Nahraje hlasy do public/hlas. Běží jen při výrobě, kvíz sám přehrává hotové soubory.
 
   node --experimental-strip-types scripts/hlas/seznam.mts > seznam.json
-  python3 scripts/hlas/nahraj.py seznam.json ema omnivoice predloha.wav "přepis předlohy"
+  python3 scripts/hlas/nahraj.py seznam.json ema omnivoice scripts/hlas/predloha-ema.wav "přepis předlohy"
   python3 scripts/hlas/nahraj.py seznam.json klara supertonic F5
 
-Hotové nahrávky přeskočí, takže po úpravě otázek stačí spustit znovu. Potřebuje ffmpeg a pip balíček omnivoice,
+Tempo i pauzy přebírá Ema z předlohy, proto je namluvená v klidu. Hotové nahrávky přeskočí, takže po úpravě otázek stačí spustit znovu. Potřebuje ffmpeg a pip balíček omnivoice,
 nebo supertonic. OmniVoice je pod licencí CC BY-NC (jen nekomerčně), Supertonic pod OpenRAIL.
 """
 import json, os, re, subprocess, sys, time
@@ -32,11 +32,18 @@ def spoken(t):
 
 
 def save(wav, rate, path):
+    """Ořízne jen ticho na krajích a srovná hlasitost jedním zesílením. Do řeči se nesahá, jinak se seká."""
     wav = np.asarray(wav, np.float32).squeeze()
-    loud = np.where(np.abs(wav) > 0.012 * np.abs(wav).max() + 1e-4)[0]
-    wav = wav[max(0, loud[0] - rate // 20): loud[-1] + rate // 5]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-                    "-ar", "44100", "-b:a", "80k", path], input=wav.tobytes(), check=True)
+    win = rate // 50
+    env = np.sqrt(np.convolve(wav * wav, np.ones(win) / win, "same"))
+    loud = np.where(env > 0.012 * np.abs(wav).max() + 0.002)[0]
+    wav = wav[max(0, loud[0] - rate // 10): loud[-1] + rate // 4].copy()
+    env = env[max(0, loud[0] - rate // 10): loud[-1] + rate // 4]
+    wav *= min(0.12 / np.sqrt(np.mean(wav[env > env.max() * 0.1] ** 2)), 0.89 / np.abs(wav).max())
+    fade = min(rate // 40, len(wav) // 4)
+    wav[:fade] *= np.linspace(0, 1, fade)
+    wav[-fade:] *= np.linspace(1, 0, fade)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-", "-ar", "44100", "-b:a", "128k", path], input=wav.astype(np.float32).tobytes(), check=True)
 
 
 def main():
@@ -55,7 +62,7 @@ def main():
         torch.manual_seed(int(os.environ.get("SEED", 1)))
         model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cpu", dtype=torch.bfloat16)
         prompt = model.create_voice_clone_prompt(ref_audio=rest[0], ref_text=rest[1])
-        make = lambda t: (model.generate(text=t, language="cs", voice_clone_prompt=prompt, num_step=32, speed=0.76 if ", " in t and "Bé, " in t else 0.84)[0], model.sampling_rate)
+        make = lambda t: (model.generate(text=t, language="cs", voice_clone_prompt=prompt, num_step=32, postprocess_output=False, speed=0.93 if "Bé, " in t else 1.0)[0], model.sampling_rate)
     for i, x in enumerate(lines):
         path = os.path.join(out, x["key"] + ".mp3")
         if os.path.exists(path):
