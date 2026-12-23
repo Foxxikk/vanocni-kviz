@@ -26,6 +26,8 @@ export interface Round {
   seconds: number;
   enabled: boolean;
   tiebreak?: boolean;
+  /** otázky vzniknou na startu z toho, co hráči napsali do telefonu */
+  generated?: boolean;
   questions: Question[];
 }
 
@@ -38,6 +40,8 @@ export interface AutoSettings {
   pause: number;
   /** plátno čte otázky nahlas */
   voice: boolean;
+  /** který z hlasů v lib/hlas.ts */
+  speaker?: string;
 }
 
 export interface GameState {
@@ -84,6 +88,14 @@ export interface AnswerRow {
   sent: boolean;
 }
 
+export interface NoteRow {
+  team_id: string;
+  member: string;
+  /** pořadí v PROMPTS */
+  prompt: number;
+  text: string;
+}
+
 export interface GameData {
   code: string;
   title: string;
@@ -94,6 +106,7 @@ export interface GameData {
   state: GameState;
   teams: TeamRow[];
   answers: AnswerRow[];
+  notes: NoteRow[];
 }
 
 export interface PublicQuestion {
@@ -143,7 +156,7 @@ export interface BaseView {
   play: number;
   roundNo: number;
   roundCount: number;
-  round: { id: string; title: string; intro: string; count: number; tiebreak: boolean } | null;
+  round: { id: string; title: string; intro: string; count: number; tiebreak: boolean; generated: boolean } | null;
   teams: TeamCard[];
   board: BoardRow[];
   auto: AutoSettings | null;
@@ -159,6 +172,8 @@ export interface BaseView {
 export interface ScreenView extends BaseView {
   question: PublicQuestion | null;
   answered: string[];
+  /** kolik lidí už napsalo větu do kola Kdo to napsal?, null = kolo se nehraje */
+  noteCount: number | null;
   jokers: string[];
   list: PublicQuestion[];
   reveal: Reveal | null;
@@ -167,7 +182,9 @@ export interface ScreenView extends BaseView {
 }
 
 export interface TeamView extends BaseView {
-  me: TeamCard & { joker: string | null };
+  me: TeamCard & { joker: string | null; total: number };
+  /** členové týmu, kteří už napsali svou větu, null = kolo se nehraje */
+  noted: string[] | null;
   open: boolean;
   questions: (PublicQuestion & {
     value: string;

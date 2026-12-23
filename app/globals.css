@@ -42,7 +42,14 @@ img { max-width: 100%; }
 .grow { flex: 1; }
 .center { text-align: center; }
 .qr { display: block; width: 100%; height: auto; border-radius: 8px; }
-.shape { width: 1.25em; height: 1.25em; flex: none; }
+/* písmena odpovědí mají na televizi i telefonu stejnou barvu */
+.letter { display: grid; place-items: center; flex: none; font-family: var(--display); font-weight: 400; line-height: 1; color: #fff; background: var(--l); }
+.l0 { --l: var(--cervena); }
+.l1 { --l: var(--modra); }
+.l2 { --l: var(--zluta); color: #3b2500; }
+.l3 { --l: var(--zelena); }
+.l4 { --l: #7a3fc4; }
+.l5 { --l: #b3447f; }
 
 /* perníkový panel s cukrovou polevou */
 .panel { --e: 16px; font-weight: 600; color: var(--poleva); background: radial-gradient(circle at 20% 12%, #a55d2b, transparent 55%), radial-gradient(circle at 85% 90%, #6b3513, transparent 60%), var(--pernik); background-clip: padding-box; border: var(--e) solid transparent; border-image: var(--beads) 30 round; filter: drop-shadow(0 8px 0 rgba(50, 22, 5, .75)); }
@@ -54,14 +61,6 @@ img { max-width: 100%; }
 .big-btn:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 1px 0 var(--b), inset 0 3px 0 rgba(255, 255, 255, .28); }
 .big-btn:disabled { --f: #8593ad; --b: #62708b; }
 .big-btn .err { color: #fff; }
-
-.tile { display: flex; align-items: center; gap: .6em; color: #fff; font-weight: 700; background: var(--f); box-shadow: 0 .28em 0 var(--b), inset 0 .12em 0 rgba(255, 255, 255, .3); border-radius: .6em; }
-.t0 { --f: var(--cervena); --b: var(--cervena-tm); }
-.t1 { --f: var(--modra); --b: var(--modra-tm); }
-.t2 { --f: var(--zluta); --b: var(--zluta-tm); color: #3b2500; }
-.t3 { --f: var(--zelena); --b: var(--zelena-tm); }
-.t4 { --f: #7a3fc4; --b: #512490; }
-.t5 { --f: #b3447f; --b: #7a2453; }
 
 .boatpic { position: relative; display: inline-block; width: 90px; aspect-ratio: 1; flex: none; }
 .boatpic img { display: block; width: 100%; height: 100%; }
@@ -121,6 +120,13 @@ img { max-width: 100%; }
 .poster p { font-size: 5.4mm; margin: 4mm auto; max-width: 150mm; }
 .poster-boats { display: flex; justify-content: center; gap: 2mm; margin-top: 2mm; }
 .poster-boats .boatpic { width: 30mm; }
+.diploma { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 5mm solid var(--cervena); outline: 1mm solid var(--zlata); outline-offset: -8mm; font-size: 7mm; font-weight: 600; }
+.diploma h1 { font: 400 32mm/1 var(--display); color: var(--cervena); margin-top: 6mm; }
+.diploma .boatpic { width: 88mm; margin: -8mm 0 -6mm; }
+.diploma h2 { font: 400 17mm/1.05 var(--display); }
+.diploma h3 { font: 400 13mm/1.1 var(--display); color: var(--zelena-tm); margin: 8mm 0 2mm; }
+.diploma .who { max-width: 150mm; margin-top: 3mm; }
+.diploma .date { margin-top: 12mm; color: var(--tlum); font-size: 5.5mm; }
 .cards { display: grid; grid-template: repeat(4, 1fr) / 1fr 1fr; padding: 8mm; }
 .tcard { border: .3mm dashed #8aa; display: grid; grid-template-columns: 38mm 1fr; gap: 4mm; align-items: center; padding: 5mm; }
 .tcard h3 { font: 400 6.2mm/1.05 var(--display); margin-bottom: 2mm; }

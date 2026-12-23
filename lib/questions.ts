@@ -1,5 +1,7 @@
 import type { Question, Round } from "./types";
 
+export const DEFAULT_TITLE = "Vánoční kvíz u Kolibů";
+
 type Q = Omit<Question, "id">;
 const choice = (text: string, options: string[], answer: string, note?: string, extra: Partial<Q> = {}): Q => ({ type: "choice", text, options, answer, note, ...extra });
 const text = (t: string, answer: string, accept: string[] = [], note?: string, extra: Partial<Q> = {}): Q => ({ type: "text", text: t, answer, accept, note, ...extra });
@@ -62,6 +64,11 @@ const seed: (Omit<Round, "questions" | "id"> & { id: string; questions: Q[] })[]
       choice("Ze které země pochází melodie téhle koledy?", ["Z Ukrajiny", "Z Irska", "Ze Švédska", "Ze Španělska"], "Z Ukrajiny", "Je to Ščedryk Mykoly Leontovyče, svět ho zná jako Carol of the Bells.", { audio: "bells" }),
       choice("Jak se jmenuje tahle koleda?", ["Joy to the World", "Deck the Halls", "The First Noel", "O Holy Night"], "Joy to the World", undefined, { audio: "joy" }),
     ],
+  },
+  {
+    id: "kdo", title: "Kdo to napsal?", seconds: 30, enabled: true, generated: true,
+    intro: "Před hrou jste něco prozradili telefonu. Teď hádejte, kdo z rodiny co napsal.",
+    questions: [],
   },
   {
     id: "pravda", title: "Pravda, nebo lež", seconds: 25, enabled: true,

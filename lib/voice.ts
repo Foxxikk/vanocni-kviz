@@ -1,37 +1,51 @@
 "use client";
+import { clipKey, LINES } from "./hlas";
+import { playClip, stopClip } from "./sound";
 
-/** Hlasatel pro auto mod. Používá český hlas, který je v počítači; když žádný není, mlčí. */
-let voice: SpeechSynthesisVoice | null = null;
+const store = new Map<string, Promise<ArrayBuffer | null>>();
+let turn = 0;
 
-function find() {
-  if (typeof speechSynthesis === "undefined") return null;
-  voice ??= speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("cs")) ?? null;
-  return voice;
+function clip(speaker: string, key: string) {
+  const url = `/hlas/${speaker}/${key}.mp3`;
+  let c = store.get(url);
+  if (!c) {
+    c = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null), () => {
+      // výpadek wifi se nesmí zapamatovat jako chybějící nahrávka
+      store.delete(url);
+      return null;
+    });
+    store.set(url, c);
+  }
+  return c;
 }
-if (typeof speechSynthesis !== "undefined") speechSynthesis.addEventListener?.("voiceschanged", find);
 
-export const hasVoice = () => !!find();
+let known: Promise<Set<string>> | null = null;
+/** Klíče všech vět, které hlas umí. */
+export const knownClips = () => (known ??= fetch("/hlas/klice.json").then((r) => r.json()).then((k: string[]) => new Set(k)).catch(() => {
+  known = null;
+  return new Set<string>();
+}));
+
+/** Stáhne celý hlas dopředu, aby večer nezávisel na wifi. */
+export async function preload(speaker: string) {
+  const keys = [...(await knownClips())];
+  for (let i = 0; i < keys.length; i += 6) await Promise.all(keys.slice(i, i + 6).map((k) => clip(speaker, k)));
+}
 
 export function hush() {
-  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  turn++;
+  stopClip();
 }
 
-/** Vyřeší se, až domluví (nebo hned, když mluvit nejde). */
-export function say(text: string): Promise<void> {
+/** Přečte věty za sebou. Co hlas nezná, přeskočí. Vyřeší se, až domluví. */
+export async function say(speaker: string, lines: string[]): Promise<void> {
   hush();
-  const v = find();
-  if (!v || !text.trim()) return Promise.resolve();
-  return new Promise((done) => {
-    const u = new SpeechSynthesisUtterance(text.replace(/[„“]/g, ""));
-    u.voice = v;
-    u.lang = v.lang;
-    u.rate = 1.02;
-    // některé prohlížeče událost konce ztratí, časovač zaručí, že se hra nezasekne
-    const limit = setTimeout(done, 4000 + text.length * 95);
-    u.onend = u.onerror = () => {
-      clearTimeout(limit);
-      done();
-    };
-    speechSynthesis.speak(u);
-  });
+  const mine = turn;
+  for (const line of lines) {
+    const data = await clip(speaker, clipKey(line));
+    if (mine !== turn) return;
+    if (data) await playClip(data).catch(() => {});
+    if (mine !== turn) return;
+  }
 }
+export const sample = (speaker: string) => say(speaker, [LINES.sample]);

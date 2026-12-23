@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BoatPic, Ring, Shape } from "@/components/Game";
+import { BoatPic, Letter, Ring } from "@/components/Game";
 import { Qr } from "@/components/Qr";
 import { api, ApiError, nb, points, store, useGame, useLeft, useWakeLock } from "@/lib/client";
+import { PROMPTS } from "@/lib/notes";
 import { COLORS, EMOJI, NAME_IDEAS } from "@/lib/teams";
 import type { ScreenView, TeamView } from "@/lib/types";
 
@@ -99,7 +100,7 @@ function Join({ code, invite, done }: { code: string; invite: string | null; don
 
   return (
     <main className="phone join">
-      <h1 className="logo">{view.title}</h1>
+      <h1 className="logo">{nb(view.title)}</h1>
       {step === "name" && (
         <form className="card" onSubmit={(e) => {
           e.preventDefault();
@@ -283,7 +284,7 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
           <BoatPic color={view.me.color} emoji={view.me.emoji} />
           <span><b>{view.me.name}</b><small>{view.me.members.length > 1 ? `Posádka ${view.me.members.length}, přizvat další` : "Přizvat další"}</small></span>
         </button>
-        {left !== null && !view.held && <Ring left={left} total={total.current} />}
+        {left !== null && !view.held ? <Ring left={left} total={total.current} /> : view.phase !== "lobby" && view.phase !== "final" && <p className="ph-total">{view.me.total}<small>{points(view.me.total).split(" ")[1]}</small></p>}
       </header>
 
       {error && <p className="note-bar" role="status">Bez spojení. Odpovědi se odešlou, jakmile se vrátí.</p>}
@@ -293,6 +294,7 @@ function Play({ code, me, leave }: { code: string; me: Me; leave: () => void }) 
         <section className="card center">
           <TapBoat view={view} code={code} headers={headers} />
           <p className="crew">{view.me.members.join(", ")}</p>
+          {view.noted && <NoteCard code={code} headers={headers} member={me.member} done={view.noted.includes(me.member)} />}
           <TeamQr code={code} secret={me.secret} />
           <p className="hint">Tenhle kód ukažte ostatním u stolu, ať nastoupí k vám na palubu.</p>
           {view.auto ? readyBtn("Jsme všichni, můžeme začít", "Připraveno!") : <p className="wait">Čekáme na start.</p>}
@@ -388,7 +390,7 @@ function Answer({ q, view, value, editable, editing, setEditing, answer, saving,
   q: TeamView["questions"][number]; view: TeamView; value: string; editable: boolean; editing: boolean; setEditing: (on: boolean) => void;
   answer: (qid: string, value: string, sent: boolean) => void; saving: string; msg: string;
 }) {
-  const tiles = q.type === "bool" ? [["ano", "Pravda", 3, 5], ["ne", "Lež", 0, 4]] as const : q.type === "choice" ? (q.options ?? []).map((o, i) => [o, o, i, i] as const) : null;
+  const tiles = q.type === "bool" ? [["ano", "Pravda"], ["ne", "Lež"]] as const : q.type === "choice" ? (q.options ?? []).map((o) => [o, o] as const) : null;
   const sent = q.sent && !editing;
   const who = q.by && view.me.members.length > 1 ? ` (${q.by})` : "";
   const status = msg || (saving === "retry" ? "Čekám na spojení…" : saving ? "Posílám…" : "");
@@ -400,14 +402,14 @@ function Answer({ q, view, value, editable, editing, setEditing, answer, saving,
       {q.audio && view.phase === "question" && <p className="hint">Melodie hraje z televize.</p>}
       {tiles ? (
         <>
-          <div className={`ptiles ${q.type}${value ? " chosen" : ""}${q.result ? " over" : ""}`}>
-            {tiles.map(([v, label, color, shape]) => (
-              <button key={v} className={`tile t${color}${q.result ? (q.result.answer === label ? " right" : "") : ""}`} disabled={!editable} aria-pressed={value === v} onClick={() => answer(q.id, v, true)}>
-                <Shape i={shape} /><span>{label}</span>
+          <div className={`ptiles${q.result ? " over" : ""}`}>
+            {tiles.map(([v, label], i) => (
+              <button key={v} className={`tile${q.result?.answer === label ? " right" : ""}`} disabled={!editable} aria-pressed={value === v} onClick={() => answer(q.id, v, true)}>
+                <Letter i={i} /><span>{label}</span>
               </button>
             ))}
           </div>
-          {!q.result && <p className="saved" aria-live="polite">{status || (value ? `Máte to na palubě${who}. ${editable ? "Klepnutím jinam odpověď změníte." : ""}` : editable ? "Klepněte na odpověď." : "")}</p>}
+          {!q.result && <p className="saved" aria-live="polite">{status || (value ? `Uloženo${who}. ${editable ? "Klepnutím jinam odpověď změníte." : ""}` : editable ? "Klepněte na odpověď." : "")}</p>}
         </>
       ) : (
         <form className="write" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); answer(q.id, value, true); }}>
@@ -454,6 +456,43 @@ function TapBoat({ view, code, headers }: { view: TeamView; code: string; header
       <b>Plujete! Klepněte na loďku</b>
       <small>a sledujte televizi</small>
     </button>
+  );
+}
+
+/** Věta do kola Kdo to napsal?. Každý v týmu píše sám za sebe. */
+function NoteCard({ code, headers, member, done }: { code: string; headers: Record<string, string>; member: string; done: boolean }) {
+  const [prompt, setPrompt] = useState(0);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(done);
+  const [err, setErr] = useState("");
+  useEffect(() => setPrompt(Math.floor(Math.random() * PROMPTS.length)), []);
+  useEffect(() => {
+    if (done) setSaved(true);
+  }, [done]);
+  if (saved) return <div className="note-card"><p className="done-bar">Tvoje věta je v kvízu. Nikomu ji neříkej!</p><button className="link" onClick={() => setSaved(false)}>Napsat jinou</button></div>;
+  return (
+    <form className="note-card" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      setErr("");
+      try {
+        await api(`/api/games/${code}/note`, { json: { member, prompt, text }, headers });
+        buzz(40);
+        setSaved(true);
+      } catch (x) {
+        setErr((x as Error).message);
+      }
+      setBusy(false);
+    }}>
+      <h2>{member}, prozraď něco na sebe</h2>
+      <p className="hint">{nb("V jednom kole ostatní hádají, kdo to napsal.")}</p>
+      <label htmlFor="note">{nb(PROMPTS[prompt])}</label>
+      <textarea id="note" rows={2} maxLength={90} value={text} onChange={(e) => setText(e.target.value)} />
+      {err && <p className="err" role="alert">{err}</p>}
+      <button className="big-btn blue" disabled={busy || !text.trim()}>Tajně odeslat</button>
+      <button type="button" className="link" onClick={() => setPrompt((p) => (p + 1) % PROMPTS.length)}>Dej mi jinou větu</button>
+    </form>
   );
 }
 

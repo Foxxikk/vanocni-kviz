@@ -1,7 +1,8 @@
 import { HttpError, mutate } from "@/lib/db";
 import { clean, codeOf, type Ctx, handler, requireHost, token } from "@/lib/http";
-import { settleAfter } from "@/lib/auto";
+import { compose, settleAfter } from "@/lib/auto";
 import { findProblems, freshState, goNext, goPrev, goTiebreak, MAX_TEAMS, schedule } from "@/lib/game";
+import { voiceId } from "@/lib/hlas";
 import { EMOJI } from "@/lib/teams";
 import type { GameState } from "@/lib/types";
 
@@ -27,6 +28,7 @@ export const POST = handler(async (req, ctx: Ctx) => {
           if (!game.teams.length) throw new HttpError(409, "Ještě se nepřipojil žádný tým.");
           const p = findProblems(game.rounds);
           if (p.length) throw new HttpError(409, `Než začnete, doplňte otázky. ${p[0]}`);
+          await compose(tx, game);
         }
         const s = goNext(game);
         if (s) await save(s);
@@ -53,7 +55,7 @@ export const POST = handler(async (req, ctx: Ctx) => {
       }
       case "auto": {
         const n = (v: unknown, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(v)) || min));
-        const s: GameState = { ...game.state, auto: b.on ? { expect: n(b.expect, 1, MAX_TEAMS), pause: n(b.pause, 0, 30), voice: !!b.voice } : null };
+        const s: GameState = { ...game.state, auto: b.on ? { expect: n(b.expect, 1, MAX_TEAMS), pause: n(b.pause, 0, 30), voice: !!b.voice, speaker: voiceId(b.speaker) } : null };
         // změna nastavení za běhu nesmí restartovat časovač, jen zapnutí a vypnutí
         if (!s.auto) Object.assign(s, { nextAt: null, held: null });
         else if (!game.state.auto || s.phase === "lobby") {
@@ -122,6 +124,11 @@ export const POST = handler(async (req, ctx: Ctx) => {
         await tx`delete from answers where code = ${code}`;
         if (b.teams) await tx`delete from teams where code = ${code}`;
         else await tx`update teams set joker = null, bonus = 0, ready = 0 where code = ${code}`;
+        // kolo z vět hráčů se před dalším startem složí znovu
+        if (game.rounds.some((r) => r.generated && r.questions.length)) {
+          const rounds = game.rounds.map((r) => (r.generated ? { ...r, questions: [] } : r));
+          await tx`update games set rounds = ${tx.json(rounds as never)}, rounds_rev = rounds_rev + 1 where code = ${code}`;
+        }
         await save({ ...freshState(), seq: game.state.seq + 1, auto: game.state.auto ?? null });
         return;
       default:

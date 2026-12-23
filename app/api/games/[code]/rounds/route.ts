@@ -19,7 +19,7 @@ function parse(input: unknown): Round[] {
   return input.map((r) => ({
     id: unique(r?.id), title: clean(r?.title, 60), intro: clean(r?.intro, 240),
     seconds: Math.min(600, Math.max(0, Math.round(Number(r?.seconds)) || 0)),
-    enabled: !!r?.enabled, tiebreak: r?.tiebreak ? true : undefined,
+    enabled: !!r?.enabled, tiebreak: r?.tiebreak ? true : undefined, generated: r?.generated ? true : undefined,
     questions: (Array.isArray(r?.questions) ? r.questions.slice(0, 40) : []).map((q: Record<string, unknown>): Question => ({
       id: unique(q?.id), type: TYPES.includes(q?.type as QType) ? (q.type as QType) : "text",
       text: clean(q?.text, 300), answer: clean(q?.answer, 120),

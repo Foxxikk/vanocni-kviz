@@ -1,4 +1,4 @@
-# Vánoční kvíz
+# Vánoční kvíz u Kolibů
 
 Rodinný pubquiz pro 20 až 30 lidí. Otázky běží na televizi, týmy odpovídají z telefonu přes QR kód. Hru řídí moderátor, nebo běží sama.
 
@@ -9,6 +9,7 @@ Rodinný pubquiz pro 20 až 30 lidí. Otázky běží na televizi, týmy odpoví
 | `/k/KOD` | telefon hráče, sem vede QR kód |
 | `/moderator/KOD` | řízení hry, editor otázek, týmy a body |
 | `/tisk/KOD` | plakát, kartičky na stoly a papírové odpovědní listy (A4) |
+| `/diplom/KOD` | diplomy pro týmy, po vyhlášení (A4) |
 
 ## Jak na to v den kvízu
 
@@ -19,6 +20,10 @@ Rodinný pubquiz pro 20 až 30 lidí. Otázky běží na televizi, týmy odpoví
 5. S moderátorem se jde dál jedním velkým tlačítkem dole, na počítači i mezerníkem. V auto modu nastavte počet týmů a hra se rozjede sama.
 
 Zkouška nanečisto se vrátí v záložce Týmy tlačítkem **Vrátit kvíz na začátek**.
+
+## Hlas moderátorky
+
+Nahrávky jsou hotové v `public/hlas`, kvíz žádnou službu nevolá. Upravená nebo nová otázka nahrávku nemá, zobrazí se jen jako text. Dohrát chybějící věty umí `scripts/hlas/nahraj.py` (návod je v souboru), výslovnost čísel a cizích jmen je v `scripts/hlas/vyslovnost.json`. Ema pochází z modelu OmniVoice (CC BY-NC, jen pro nekomerční použití), Klára a Tereza ze Supertonic 3 (OpenRAIL).
 
 ## Vývoj
 

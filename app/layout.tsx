@@ -7,7 +7,7 @@ import "./phone.css";
 import "./host.css";
 
 export const metadata: Metadata = {
-  title: "Vánoční kvíz",
+  title: "Vánoční kvíz u Kolibů",
   description: "Rodinný pubquiz: naskenujte QR kód, založte tým a hrajte.",
   robots: { index: false, follow: false },
 };

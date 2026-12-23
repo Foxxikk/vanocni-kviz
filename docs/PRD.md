@@ -1,4 +1,4 @@
-# PRD: Vánoční rodinný kvíz
+# PRD: Vánoční kvíz u Kolibů
 
 22. 12. 2026, Daniel Koliba
 
@@ -26,7 +26,7 @@ Celý tým sdílí jeden odpovědní list. Co napíše jeden, vidí ostatní.
 
 1. **Připojení.** Na plátně svítí QR kód. Každý nový tým spustí na hladinu loďku ze skořápky.
 2. **Úvod kola.** Moderátor představí téma, týmy mohou vsadit žolíka.
-3. **Otázky.** Plamínek na loďce se rozsvítí, když tým odpověděl. K předchozím otázkám kola se jde vracet jako na papíře.
+3. **Otázky.** Velké písmo na klidné ploše, možnosti A až D. Dole je vidět, které týmy už odpověděly. K předchozím otázkám kola se jde vracet jako na papíře.
 4. **Poslední minuta.** Odpočet, pak se listy uzavřou.
 5. **Opravování.** Aplikace vyhodnotí odpovědi, moderátor projde zvýrazněné sporné případy.
 6. **Odhalení.** Správné odpovědi jedna po druhé, u každé je vidět, kdo ji měl.
@@ -40,17 +40,17 @@ V auto modu hraje opravdu každý, čas, body i čtení otázek obstará televiz
 - **Start:** odpočet 90 s začne, jakmile se připojí nastavený počet týmů. Když všichni potvrdí, že jsou připravení, zkrátí se na 10 s.
 - **Časovače:** každý krok má svůj čas, otázka ho dostane víc podle délky textu.
 - **Nečeká se zbytečně:** jakmile odpoví všechny týmy, jede se za pár vteřin dál.
-- **Hlasatel:** televize čte otázky, odpovědi i vyhlášení českým hlasem, který je v počítači.
+- **Moderátorka:** televize čte otázky, odpovědi i vyhlášení. Na výběr jsou tři ženské hlasy, nahrávky jsou součástí kvízu.
 - **Přestávka:** v polovině večera, výchozích 5 minut, končí dřív, když jsou všichni zpátky.
 - **Rozstřel:** při shodě na stupních vítězů se spustí sám.
 - **Zásah:** pauza, přeskočení a převzetí řízení jsou kdykoli po ruce. Správné odpovědi zůstávají zakryté, aby mohl hrát i ten, kdo hru spustil.
 
 ## Vzhled
 
-Kvíz vypadá jako hra: noční jezero s perníkovou vesničkou ve 3D, týmy jsou ořechové loďky s perníkovou posádkou.
+Otázky a body mají přednost. Perníková vesnička ve 3D zůstává na úvod, představení kola a vyhlášení, jinde je klidná tmavá plocha.
 
-- Každý připojený hráč přidá na loďku panáčka. Svíčka se rozsvítí, když tým odpoví, a při správné odpovědi loďka vyskočí.
-- Čtyři možnosti mají na televizi i na telefonu stejnou barvu a tvar.
+- Lišta týmů ukazuje, kdo odpověděl, a po odhalení kdo bere bod. Pořadí je velká tabulka.
+- Možnosti A, B, C a D mají na televizi i na telefonu stejnou barvu písmene.
 - Na telefonu je na každé obrazovce jedna věc k udělání a jedno velké tlačítko.
 - Slabší počítač si sám ubere detaily. Kde 3D nejde, ukáže se obrázek vesničky.
 
@@ -65,7 +65,9 @@ Kvíz vypadá jako hra: noční jezero s perníkovou vesničkou ve 3D, týmy jso
 
 ## Funkce MVP
 
-- **Plátno:** připojení přes QR, otázky, časomíra, hudba, odhalení, závod loděk, vyhlášení
+- **Plátno:** připojení přes QR, otázky, časomíra, hudba, odhalení, pořadí, vyhlášení
+- **Kdo to napsal?:** hráči před startem dopíšou větu o sobě, z vět se samo složí kolo a rodina hádá autory
+- **Diplomy:** po vyhlášení se dají vytisknout pro každý tým
 - **Telefon:** založení týmu, připojení přes QR týmu, odpovídání, žolík, výsledky, práce při výpadku signálu
 - **Auto mod:** hra bez moderátora podle počtu týmů a časovačů
 - **Moderátor:** posun hry i o krok zpět, uznávání odpovědí, bonusy, čas navíc, zadání odpovědi za tým bez telefonu, návrat na začátek po zkoušce

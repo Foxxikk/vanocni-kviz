@@ -158,6 +158,10 @@
 .stepper b { min-width: 4.2em; text-align: center; font: 400 22px var(--display); }
 .check { display: flex; align-items: center; gap: 12px; font-weight: 700; }
 .check input { width: 26px; height: 26px; accent-color: var(--zelena); }
+.voices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.voices button { background: #fff; border: 3px solid var(--linka); border-radius: 14px; padding: 10px 12px; text-align: center; }
+.voices button[aria-pressed="true"] { border-color: var(--zelena); background: #e4f6ec; }
+.voices b { display: block; font: 400 18px/1.15 var(--display); }
 .settings .hostlink { margin-top: 22px; }
 .spoiler, .auto-desk { padding: 48px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .spoiler h2, .auto-desk h2 { font-size: 32px; }

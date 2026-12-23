@@ -16,7 +16,7 @@ export default function Print({ code }: { code: string }) {
         <button className="btn dark" onClick={() => window.print()}>Vytisknout</button>
       </div>
       <section className="page poster">
-        <h1>Vánoční kvíz</h1>
+        <h1>Vánoční kvíz u{"\u00a0"}Kolibů</h1>
         <Qr value={url} label="QR kód do hry" />
         <h2>Naskenujte a hrajte</h2>
         <p>Namiřte fotoaparát telefonu na kód a klepněte na odkaz. Nebo do prohlížeče napište <b>{nice}</b>.</p>
@@ -27,7 +27,7 @@ export default function Print({ code }: { code: string }) {
           <div key={i} className="tcard">
             <Qr value={url} label="QR kód do hry" />
             <div>
-              <h3>Vánoční kvíz</h3>
+              <h3>Vánoční kvíz u{"\u00a0"}Kolibů</h3>
               <p>Naskenujte kód. První u stolu založí tým, ostatní se k němu přidají.</p>
               <b>{nice}</b>
             </div>

@@ -94,7 +94,7 @@ export function schedule(g: GameData, s: GameState) {
       s.nextAt = now + 6000;
       return;
     case "reveal":
-      s.nextAt = now + 6500 + readMs(q?.answer, q?.note);
+      s.nextAt = now + 7500 + readMs(q?.answer, q?.note);
       return;
     case "board":
       s.nextAt = now + (breakHere(g, s) ? s.auto.pause * 60000 : 15000);
@@ -253,6 +253,8 @@ function finalRanks(g: GameData): number[] {
   return [...new Set(computeBoard(g).map((r) => r.rank).filter((r) => r <= 3))].sort((a, b) => b - a);
 }
 
+const noteRound = (g: GameData) => g.rounds.some((r) => r.generated && r.enabled);
+
 const pub = (q: Question): PublicQuestion => ({
   id: q.id, type: q.type, text: q.text, options: q.options, emoji: q.emoji, image: q.image, audio: q.audio, unit: q.unit,
 });
@@ -267,7 +269,7 @@ function base(g: GameData): BaseView & { cur: Round | null } {
     v: g.version, now: Date.now(), code: g.code, title: g.title, phase, seq, q, deadline, play,
     roundNo: cur ? list.indexOf(cur) + 1 : 0,
     roundCount: list.length,
-    round: cur && { id: cur.id, title: cur.title, intro: cur.intro, count: cur.questions.length, tiebreak: !!cur.tiebreak },
+    round: cur && { id: cur.id, title: cur.title, intro: cur.intro, count: cur.questions.length, tiebreak: !!cur.tiebreak, generated: !!cur.generated },
     teams: g.teams.map(card),
     board: [],
     auto: g.state.auto ?? null, nextAt: g.state.nextAt ?? null, held: !!g.state.held, isBreak: breakHere(g, g.state),
@@ -300,6 +302,7 @@ export function screenView(g: GameData): ScreenView {
     board: phase === "final" && !complete ? board.filter((r) => shownRanks.includes(r.rank)) : board,
     question: question ? pub(question) : null,
     answered: question && phase === "question" ? g.answers.filter((a) => a.qid === question.id && a.value.trim()).map((a) => a.team_id) : [],
+    noteCount: noteRound(g) ? g.notes.length : null,
     jokers: cur ? g.teams.filter((t) => t.joker === cur.id).map((t) => t.id) : [],
     list: phase === "lastcall" && cur ? cur.questions.map(pub) : [],
     reveal,
@@ -316,7 +319,9 @@ export function teamView(g: GameData, team: TeamRow): TeamView {
   return {
     ...b,
     board: phase === "board" || finalShown ? computeBoard(g) : [],
-    me: { ...card(team), joker: team.joker },
+    // body za rozehrané kolo se přičtou až s pořadím, dřív by prozradily výsledek
+    me: { ...card(team), joker: team.joker, total: phase === "final" && !finalShown ? 0 : computeBoard(g).find((b) => b.teamId === team.id)?.total ?? 0 },
+    noted: noteRound(g) ? g.notes.filter((n) => n.team_id === team.id).map((n) => n.member) : null,
     open: open.length > 0,
     questions: (cur?.questions.slice(0, count) ?? []).map((x, i) => {
       const a = g.answers.find((y) => y.team_id === team.id && y.qid === x.id);

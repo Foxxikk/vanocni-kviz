@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { type Boat, candyCane, canvas, christmasTree, forest, gingerbreadHouse, glow, makeBoat, pedestal, snowman, snowMat, starGeometry, std } from "./models";
 
-export type Shot = "village" | "lobby" | "harbor" | "race" | "podium";
+export type Shot = "village" | "lobby" | "podium";
 
 export interface BoatSpec {
   id: string;
@@ -14,10 +14,6 @@ export interface BoatSpec {
   hop: number;
   mood: "calm" | "happy" | "sad";
   star?: boolean;
-  /** 0..1 poloha v závodě */
-  progress?: number;
-  /** pořadí dráhy v závodě */
-  lane?: number;
   /** místo na bedně */
   place?: number;
 }
@@ -54,7 +50,6 @@ export class World {
   private snow: THREE.Points;
   private tree: ReturnType<typeof christmasTree>;
   private podium = new THREE.Group();
-  private course = new THREE.Group();
   private bursts: { p: THREE.Points; v: Float32Array; life: number; max: number; g: number }[] = [];
   private raf = 0;
   private last = 0;
@@ -92,7 +87,6 @@ export class World {
     this.buildVillage();
     this.water = this.buildWater();
     this.snow = this.buildSnow();
-    this.buildCourse();
     this.scene.add(this.podium);
     this.resize();
   }
@@ -274,35 +268,9 @@ export class World {
     return s;
   }
 
-  private buildCourse() {
-    // cílová brána a bójky závodu
-    const gate = new THREE.Group();
-    const a = candyCane(6.4), b = candyCane(6.4);
-    a.rotation.y = -Math.PI / 2; a.position.z = -7.4;
-    b.rotation.y = Math.PI / 2; b.position.z = 4.4;
-    gate.add(a, b);
-    const cloth = canvas(1024, 128, (c) => {
-      for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { c.fillStyle = (i + j) % 2 ? "#d7263d" : "#fff8ea"; c.fillRect(i * 32, j * 32, 32, 32); }
-    });
-    const banner = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1), new THREE.MeshStandardMaterial({ map: cloth, side: THREE.DoubleSide, emissive: "#fff", emissiveMap: cloth, emissiveIntensity: 0.3 }));
-    banner.rotation.y = Math.PI / 2;
-    banner.position.set(0, 5.5, -1.5);
-    const star = new THREE.Mesh(starGeometry(), std("#ffd75e", { emissive: "#ffb51f", emissiveIntensity: 1.2 }));
-    star.rotation.y = -Math.PI / 5;
-    star.position.set(0, 6.9, -4.6);
-    star.scale.setScalar(0.8);
-    star.add(glow("#ffd97a", 5, 0.5));
-    gate.add(banner, star);
-    gate.position.x = 8.9;
-    this.course.add(gate);
-    this.course.visible = false;
-    this.scene.add(this.course);
-  }
-
   setShot(shot: Shot) {
     if (shot === this.shot && !this.firstShot) return;
     this.shot = shot;
-    this.course.visible = shot === "race";
     if (shot !== "podium") this.podium.clear();
     this.fireworksOn = false;
     this.place();
@@ -326,7 +294,6 @@ export class World {
         this.boats.set(spec.id, x);
       }
       if (spec.hop > x.hop) { x.hopT = 0; x.hop = spec.hop; }
-      if (spec.lit && !x.spec.lit && this.shot === "harbor") x.hopT = 0;
       if (spec.mood === "happy" && x.spec.mood !== "happy") { x.hopT = -0.15; this.burst(x.b.root.position.clone().add(new THREE.Vector3(0, 2, 0)), spec.color, 46, 5, 1.1); }
       x.spec = spec;
       x.b.set({ lit: spec.lit, crew: spec.crew, star: !!spec.star });
@@ -347,14 +314,6 @@ export class World {
       this.aimPos.set(0, 6.4, 21); this.aimLook.set(0, 1.5, -6);
       const z = 3.6, step = Math.min(4.2, (wide(21 - z) * 0.95) / n);
       all.forEach((x, i) => { const c = i - (n - 1) / 2; x.target.set(c * step, 0, z - (n > 5 ? (i % 2) * 0.7 : 0)); x.scale = Math.min(1.05, step / 2.9); x.yaw = (-c / n) * 0.5; });
-    } else if (this.shot === "harbor") {
-      this.aimPos.set(0, 5, 20.5); this.aimLook.set(0, 2.4, -4);
-      const z = 4.2, W = wide(16.5) * 0.96, step = Math.min(3.6, W / n);
-      all.forEach((x, i) => { x.target.set((i - (n - 1) / 2) * step, 0, z); x.scale = Math.min(0.8, step / 3.05); x.yaw = 0.12; });
-    } else if (this.shot === "race") {
-      this.aimPos.set(-0.4, 13, 20.5); this.aimLook.set(-0.4, 0.9, -1.7);
-      const step = Math.min(2.1, 12.4 / n), z0 = -0.8 - (step * (n - 1)) / 2;
-      all.forEach((x) => { x.target.set(-2.9 + (x.spec.progress ?? 0) * 10.8, 0, z0 + (x.spec.lane ?? 0) * step); x.scale = Math.min(0.95, step / 1.75); x.yaw = 0; });
     } else {
       this.aimPos.set(0, 5.8, 20); this.aimLook.set(0, 3.7, -2);
       const groups = new Map<number, typeof all>();
@@ -413,6 +372,14 @@ export class World {
     this.place();
   }
 
+  /** Během otázek scéna není vidět, tak ať nežere výkon. */
+  pause(on: boolean) {
+    if (on && this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    } else if (!on && !this.raf) this.start();
+  }
+
   start() {
     const loop = (ms: number) => {
       this.raf = requestAnimationFrame(loop);
@@ -463,7 +430,7 @@ export class World {
     let i = 0;
     for (const x of this.boats.values()) {
       const o = x.b.root, before = o.position.x;
-      const k = 1 - Math.exp(-dt * (this.shot === "race" ? 1.15 : 2.4));
+      const k = 1 - Math.exp(-dt * 2.4);
       o.position.lerp(x.target, k);
       const s = o.scale.x + (x.scale - o.scale.x) * k;
       o.scale.setScalar(s);
@@ -488,9 +455,8 @@ export class World {
       if (i < MAXB) wm.uniforms.b.value[i].set(o.position.x, o.position.z, x.b.light * s, onWater && h < 0.5 ? s : 0.0001);
       const label = this.labels.get(x.spec.id);
       if (label) {
-        const race = this.shot === "race";
-        const p = new THREE.Vector3(o.position.x + (race ? -1.7 * s : 0), o.position.y + (race ? 0.5 : -0.62 * s), o.position.z + (race ? 0 : 0.8 * s)).project(this.cam);
-        label.style.transform = `translate(${((p.x + 1) / 2) * this.w}px, ${((1 - p.y) / 2) * this.h}px) translate(${race ? "-100%, -50%" : "-50%, 0"})`;
+        const p = new THREE.Vector3(o.position.x, o.position.y - 0.62 * s, o.position.z + 0.8 * s).project(this.cam);
+        label.style.transform = `translate(${((p.x + 1) / 2) * this.w}px, ${((1 - p.y) / 2) * this.h}px) translate(-50%, 0)`;
         label.style.setProperty("--w", `${(3 * s * this.h) / (2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * this.cam.position.distanceTo(o.position))}px`);
       }
       i++;

@@ -1,13 +1,13 @@
 import { db, HttpError } from "@/lib/db";
 import { clean, handler, sha, token } from "@/lib/http";
 import { freshState } from "@/lib/game";
-import { defaultRounds } from "@/lib/questions";
+import { DEFAULT_TITLE, defaultRounds } from "@/lib/questions";
 
 const LETTERS = "ABCDEFGHJKLMNPRSTUVXYZ";
 
 export const POST = handler(async (req) => {
   const body = await req.json().catch(() => ({}));
-  const title = clean(body.title, 60) || "Vánoční kvíz";
+  const title = clean(body.title, 60) || DEFAULT_TITLE;
   const state = freshState();
   if (body.auto) state.auto = { expect: Math.min(12, Math.max(1, Math.round(Number(body.expect)) || 4)), pause: 5, voice: true };
   const sql = await db();

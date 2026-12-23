@@ -3,9 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Path } from "@/components/Game";
 import { Qr } from "@/components/Qr";
 import { api, points, store, teamsWord, useGame, useLeft, useWakeLock } from "@/lib/client";
+import { DEFAULT_VOICE, VOICES } from "@/lib/hlas";
 import { MELODIES, playTrack, stopAudio } from "@/lib/sound";
 import { COLORS } from "@/lib/teams";
 import type { HostView, Question } from "@/lib/types";
+import { hush, sample } from "@/lib/voice";
 import Editor from "./Editor";
 
 export type Send = (action: string, extra?: Record<string, unknown>) => Promise<boolean>;
@@ -128,6 +130,7 @@ const answerText = (q: Question) => (q.type === "bool" ? (q.answer === "ano" ? "
 function Harbor({ view, send, busy, offset, code, hostKey, openQuestions }: { view: HostView; send: Send; busy: boolean; offset: { current: number }; code: string; hostKey: string; openQuestions: () => void }) {
   const next = useLeft(view.nextAt, offset);
   const [opened, setOpened] = useState(false);
+  useEffect(() => hush, []);
   const auto = view.auto;
   const set = (p: Partial<NonNullable<HostView["auto"]>>) => send("auto", { on: true, expect: 4, pause: 5, voice: true, ...auto, ...p });
   const total = view.rounds.filter((r) => r.enabled && !r.tiebreak).reduce((s, r) => s + r.questions.length, 0);
@@ -139,11 +142,12 @@ function Harbor({ view, send, busy, offset, code, hostKey, openQuestions }: { vi
     { ok: !view.problems.length, title: view.problems.length ? "Doplňte otázky" : `Otázky jsou připravené (${total})`, body: view.problems.length
       ? <><ul className="problems">{view.problems.slice(0, 4).map((p) => <li key={p}>{p}</li>)}</ul><button className="btn red" onClick={openQuestions}>Otevřít otázky</button></>
       : <button className="link" onClick={openQuestions}>Upravit otázky nebo přidat rodinné kolo</button> },
+    ...(view.noteCount === null ? [] : [{ ok: view.noteCount >= 3, title: `Svou větu napsalo: ${view.noteCount} z ${view.teams.reduce((s, t) => s + t.members.length, 0)} lidí`, body: <p>Každý na telefonu dopíše jednu větu o sobě a v jednom kole ostatní hádají, kdo ji napsal. Když se jich nesejdou aspoň tři, kolo se přeskočí.</p> }]),
   ];
   return (
     <div className="harbor-desk">
       <section>
-        <h2>Tři kroky do hry</h2>
+        <h2>Než začnete</h2>
         <ol className="steps">
           {steps.map((x, i) => <li key={i} className={x.ok ? "ok" : ""}><i>{x.ok ? "✓" : i + 1}</i><div><h3>{x.title}</h3>{x.body}</div></li>)}
         </ol>
@@ -159,6 +163,15 @@ function Harbor({ view, send, busy, offset, code, hostKey, openQuestions }: { vi
             <Stepper label="Kolik týmů čekáme" value={auto.expect} min={1} max={12} disabled={busy} set={(expect) => set({ expect })} />
             <Stepper label="Přestávka v polovině" unit="min" value={auto.pause} min={0} max={30} by={5} disabled={busy} set={(pause) => set({ pause })} />
             <label className="check"><input type="checkbox" checked={auto.voice} disabled={busy} onChange={(e) => set({ voice: e.target.checked })} /><span>Televize čte otázky nahlas</span></label>
+            {auto.voice && (
+              <div className="voices" role="group" aria-label="Hlas moderátorky">
+                {VOICES.map((v) => (
+                  <button key={v.id} aria-pressed={(auto.speaker ?? DEFAULT_VOICE) === v.id} disabled={busy} onClick={() => { sample(v.id); if ((auto.speaker ?? DEFAULT_VOICE) !== v.id) set({ speaker: v.id }); }}>
+                    <b>{v.name}</b><span>▶ ukázka</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <p className="hint">Odpočet se spustí, jakmile se připojí {teamsWord(auto.expect)}, a zkrátí se, když všichni na telefonu potvrdí, že jsou připravení. {next !== null && <b>Start za {Math.ceil(next)} s.</b>}</p>
           </div>
         )}
@@ -204,6 +217,7 @@ function AutoDesk({ view, send, busy, offset, peek }: { view: HostView; send: Se
         <button className="btn ghost-dark" disabled={busy || !view.nextAt} onClick={() => send("time")}>Přidat 30 s</button>
         <button className="btn ghost-dark" disabled={busy} onClick={() => send("auto", { on: false })}>Převzít řízení</button>
         <button className="link" onClick={peek}>Ukázat odpovědi a opravit body</button>
+        {view.phase === "final" && !view.hasNext && <a className="btn red" href={`/diplom/${view.code}`} target="_blank" rel="noreferrer">Vytisknout diplomy</a>}
       </div>
     </div>
   );
@@ -259,6 +273,7 @@ function Stage({ view, send, busy, offset }: { view: HostView; send: Send; busy:
                 return <li key={b.teamId}><span>{b.rank}.</span><b>{t?.emoji} {t?.name}</b><span>{points(b.total)}</span></li>;
               })}
             </ol>
+            {view.phase === "final" && !view.hasNext && <p><a className="btn red" href={`/diplom/${view.code}`} target="_blank" rel="noreferrer">Vytisknout diplomy</a></p>}
             {view.tie && <p className="warn">Na stupních vítězů je shoda bodů. Spusťte rozstřel, nebo nechte týmy o místo se podělit.</p>}
           </>
         )}

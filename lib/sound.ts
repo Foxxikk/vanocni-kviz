@@ -96,6 +96,28 @@ export async function playTrack(id: string): Promise<number> {
   return t - start + 1;
 }
 
+let voiceSrc: AudioBufferSourceNode | null = null;
+export function stopClip() {
+  voiceSrc?.stop();
+  voiceSrc = null;
+}
+/** Přehraje jednu nahrávku hlasu, vyřeší se po jejím konci. */
+export async function playClip(data: ArrayBuffer): Promise<void> {
+  if (!(await unlockAudio()) || !ctx || !master) return;
+  // decodeAudioData si vstup přivlastní, do příštího přehrání musí zůstat kopie
+  const buffer = await ctx.decodeAudioData(data.slice(0));
+  stopClip();
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(master);
+  voiceSrc = src;
+  src.start();
+  await new Promise<void>((done) => {
+    src.onended = () => done();
+    setTimeout(done, buffer.duration * 1000 + 500);
+  });
+}
+
 export const sfx = {
   tick: () => run((t, o) => pluck(t, 1400, o, 0.12, 0.12)),
   chime: () => run((t, o) => ["G5", "C6"].forEach((n, i) => pluck(t + i * 0.12, freq(n), o, 0.2))),

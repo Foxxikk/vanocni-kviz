@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, count as words, questionsWord } from "@/lib/client";
 import { MELODIES, playTrack } from "@/lib/sound";
+import { clipKey, LINES } from "@/lib/hlas";
+import { knownClips } from "@/lib/voice";
 import type { HostView, QType, Question, Round } from "@/lib/types";
 
 const TYPES: Record<QType, string> = { choice: "Výběr z možností", text: "Psaná odpověď", bool: "Pravda, nebo lež", closest: "Odhad čísla" };
@@ -11,6 +13,8 @@ export default function Editor({ view, code, headers, refresh }: { view: HostVie
   const [rounds, setRounds] = useState<Round[]>(view.rounds);
   const [open, setOpen] = useState<string | null>(null);
   const [status, setStatus] = useState("");
+  const [clips, setClips] = useState<Set<string> | null>(null);
+  useEffect(() => void knownClips().then(setClips), []);
   const [conflict, setConflict] = useState(false);
   const rev = useRef(view.roundsRev);
   const latest = useRef(rounds);
@@ -84,7 +88,7 @@ export default function Editor({ view, code, headers, refresh }: { view: HostVie
             <label className="switch"><input type="checkbox" checked={r.enabled} onChange={(e) => setRound(r.id, { enabled: e.target.checked })} /><span>{r.enabled ? "Hraje se" : "Vynechat"}</span></label>
             <button className="ed-title" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>
               <b>{r.title || "Kolo bez názvu"}</b>
-              <small>{r.tiebreak ? "jen při shodě bodů" : questionsWord(r.questions.length)}</small>
+              <small>{r.tiebreak ? "jen při shodě bodů" : r.generated && !r.questions.length ? "složí se na startu z vět hráčů" : questionsWord(r.questions.length)}</small>
             </button>
             {!r.tiebreak && (
               <>
@@ -100,16 +104,17 @@ export default function Editor({ view, code, headers, refresh }: { view: HostVie
                 <label>Vteřin na otázku<input type="number" min={0} max={600} value={r.seconds} onChange={(e) => setRound(r.id, { seconds: Number(e.target.value) })} /></label>
                 <label className="wide">Úvod, který uvidí týmy<input value={r.intro} maxLength={240} onChange={(e) => setRound(r.id, { intro: e.target.value })} /></label>
               </div>
+              {r.generated && <p className="hint">Tohle kolo vznikne samo. Hráči před startem na telefonu dopíšou každý jednu větu o sobě a ostatní hádají autora.</p>}
               {r.questions.map((q, qi) => (
                 <QuestionForm
-                  key={q.id} q={q} n={qi + 1} code={code} headers={headers}
+                  key={q.id} q={q} n={qi + 1} mute={!!clips?.size && !r.generated && !clips.has(clipKey(LINES.question(q.type, q.text, q.options)))} code={code} headers={headers}
                   set={(p) => setQ(r.id, q.id, p)}
                   up={() => setRound(r.id, { questions: move(r.questions, qi, -1) })}
                   down={() => setRound(r.id, { questions: move(r.questions, qi, 1) })}
                   remove={r.tiebreak ? undefined : () => setRound(r.id, { questions: r.questions.filter((x) => x.id !== q.id) })}
                 />
               ))}
-              {!r.tiebreak && (
+              {!r.tiebreak && !r.generated && (
                 <div className="row">
                   <button className="btn dark" onClick={() => setRound(r.id, { questions: [...r.questions, { id: uid(), type: "text", text: "", answer: "" }] })}>Přidat otázku</button>
                   <Confirm label="Smazat celé kolo" sure="Opravdu smazat kolo" run={() => change((rs) => rs.filter((x) => x.id !== r.id))} />
@@ -131,8 +136,8 @@ function Confirm({ label, sure, run }: { label: string; sure: string; run: () =>
     : <button className="link" onClick={() => setAsk(true)}>{label}</button>;
 }
 
-function QuestionForm({ q, n, set, up, down, remove, code, headers }: {
-  q: Question; n: number; set: (p: Partial<Question>) => void; up: () => void; down: () => void; remove?: () => void; code: string; headers: Record<string, string>;
+function QuestionForm({ q, n, mute, set, up, down, remove, code, headers }: {
+  q: Question; n: number; mute: boolean; set: (p: Partial<Question>) => void; up: () => void; down: () => void; remove?: () => void; code: string; headers: Record<string, string>;
 }) {
   const [note, setNote] = useState("");
   const [accept, setAccept] = useState((q.accept ?? []).join(", "));
@@ -167,6 +172,7 @@ function QuestionForm({ q, n, set, up, down, remove, code, headers }: {
         {remove && <Confirm label="Smazat" sure="Opravdu smazat" run={remove} />}
       </header>
       <label>Znění<textarea rows={2} value={q.text} maxLength={300} onChange={(e) => set({ text: e.target.value })} /></label>
+      {mute && q.text && <p className="hint">Tuhle otázku hlas v televizi nepřečte, nahrané má jen původní otázky. Na plátně se ukáže normálně.</p>}
 
       {q.type === "choice" && (
         <fieldset>

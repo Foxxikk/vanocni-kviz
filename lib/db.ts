@@ -1,5 +1,6 @@
 import postgres from "postgres";
-import type { GameData } from "./types";
+import { DEFAULT_TITLE, defaultRounds } from "./questions";
+import type { GameData, Round } from "./types";
 
 type Sql = ReturnType<typeof postgres>;
 const g = globalThis as unknown as { __sql?: Sql; __ready?: Promise<void> };
@@ -16,7 +17,7 @@ function connect(): Sql {
 }
 
 /** Zvedněte při každé změně tabulek níže. */
-const SCHEMA = 2;
+const SCHEMA = 3;
 
 async function schemaReady(sql: Sql | Tx): Promise<boolean> {
   const [t] = await sql`select to_regclass('kviz_schema') is not null as ok`;
@@ -51,6 +52,20 @@ async function migrate(sql: Sql) {
     await tx`create table if not exists media (
       id text primary key, code text not null references games(code) on delete cascade, mime text not null, data bytea not null,
       created_at timestamptz not null default now())`;
+    await tx`create table if not exists notes (
+      code text not null references games(code) on delete cascade, team_id text not null references teams(id) on delete cascade,
+      member text not null, prompt int not null, text text not null, primary key (team_id, member))`;
+    await tx`create index if not exists notes_code on notes(code)`;
+    // nerozehrané kvízy dostanou nový název a kolo, které přibylo
+    await tx`update games set title = ${DEFAULT_TITLE}, version = version + 1 where title = 'Vánoční kvíz'`;
+    const added = defaultRounds().find((r) => r.generated)!;
+    for (const g of await tx`select code, rounds from games where state->>'phase' = 'lobby'`) {
+      const rounds = g.rounds as Round[];
+      if (rounds.some((r) => r.generated)) continue;
+      const i = rounds.findIndex((r) => r.id === "pravda");
+      const at = i < 0 ? rounds.length : i;
+      await tx`update games set rounds = ${tx.json([...rounds.slice(0, at), added, ...rounds.slice(at)] as never)}, rounds_rev = rounds_rev + 1, version = version + 1 where code = ${g.code}`;
+    }
     await tx`create table if not exists kviz_schema (version int primary key)`;
     await tx`insert into kviz_schema values (${SCHEMA}) on conflict do nothing`;
   });
@@ -73,7 +88,8 @@ export async function fetchGame(sql: Sql, code: string): Promise<GameData | null
       coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'emoji', t.emoji, 'color', t.color, 'secret', t.secret,
         'joker', t.joker, 'bonus', t.bonus, 'ready', t.ready, 'wave', t.wave, 'members', t.members) order by t.created_at, t.id) from teams t where t.code = games.code), '[]') as teams,
       coalesce((select jsonb_agg(jsonb_build_object('team_id', a.team_id, 'qid', a.qid, 'value', a.value, 'by_name', a.by_name,
-        'override', a.override, 'sent', a.sent)) from answers a where a.code = games.code), '[]') as answers
+        'override', a.override, 'sent', a.sent)) from answers a where a.code = games.code), '[]') as answers,
+      coalesce((select jsonb_agg(jsonb_build_object('team_id', n.team_id, 'member', n.member, 'prompt', n.prompt, 'text', n.text)) from notes n where n.code = games.code), '[]') as notes
     from games where code = ${code}`;
   return (row as unknown as GameData) ?? null;
 }

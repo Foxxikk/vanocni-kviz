@@ -31,7 +31,7 @@ export default function Home() {
       <div className="home-fleet" aria-hidden="true">
         <BoatPic color={0} emoji="🦌" /><BoatPic color={2} emoji="⭐" /><BoatPic color={1} emoji="🍪" />
       </div>
-      <h1 className="logo">Vánoční kvíz</h1>
+      <h1 className="logo">Vánoční kvíz u{"\u00a0"}Kolibů</h1>
       <form
         className="panel"
         onSubmit={(e) => {
