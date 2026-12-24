@@ -5,14 +5,25 @@ import { playClip, stopClip } from "./sound";
 const store = new Map<string, Promise<ArrayBuffer | null>>();
 let turn = 0;
 
+/** null = nahrávka neexistuje, undefined = nepovedlo se ji stáhnout ani napotřetí */
+async function load(url: string): Promise<ArrayBuffer | null | undefined> {
+  for (const wait of [0, 600, 1800]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    const r = await fetch(url).catch(() => null);
+    if (r?.status === 404) return null;
+    const data = r?.ok ? await r.arrayBuffer().catch(() => null) : null;
+    if (data) return data;
+  }
+}
+
 function clip(speaker: string, key: string) {
   const url = `/hlas/${speaker}/${key}.mp3`;
   let c = store.get(url);
   if (!c) {
-    c = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null), () => {
-      // výpadek wifi se nesmí zapamatovat jako chybějící nahrávka
-      store.delete(url);
-      return null;
+    c = load(url).then((data) => {
+      // dočasný výpadek se nesmí zapamatovat jako chybějící nahrávka
+      if (data === undefined) store.delete(url);
+      return data ?? null;
     });
     store.set(url, c);
   }
