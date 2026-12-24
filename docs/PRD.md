@@ -40,7 +40,7 @@ V auto modu hraje opravdu každý, čas, body i čtení otázek obstará televiz
 - **Start:** odpočet 90 s začne, jakmile se připojí nastavený počet týmů. Když všichni potvrdí, že jsou připravení, zkrátí se na 10 s.
 - **Časovače:** každý krok má svůj čas, otázka ho dostane víc podle délky textu.
 - **Nečeká se zbytečně:** jakmile odpoví všechny týmy, jede se za pár vteřin dál.
-- **Hlas dědy:** televize čte otázky, odpovědi i vyhlášení. Na výběr je děda a dva ženské hlasy, nahrávky jsou součástí kvízu.
+- **Hlas s emocemi:** televize čte otázky, odpovědi i vyhlášení. Na výběr je Jan, děda a dva ženské hlasy, nahrávky jsou součástí kvízu.
 - **Přestávka:** v polovině večera, výchozích 5 minut, končí dřív, když jsou všichni zpátky.
 - **Rozstřel:** při shodě na stupních vítězů se spustí sám.
 - **Zásah:** pauza, přeskočení a převzetí řízení jsou kdykoli po ruce. Správné odpovědi zůstávají zakryté, aby mohl hrát i ten, kdo hru spustil.

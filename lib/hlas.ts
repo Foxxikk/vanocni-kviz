@@ -5,12 +5,13 @@ import type { Phase, QType } from "./types";
  * otázka nahrávku nemá a přečte si ji každý sám. Nahrávky vyrábí scripts/hlas (viz README).
  */
 export const VOICES = [
-  { id: "deda", name: "Děda" },
+  { id: "jan", name: "Jan" },
+  { id: "deda2", name: "Děda" },
   { id: "klara2", name: "Klára" },
   { id: "tereza", name: "Tereza" },
 ] as const;
-export const DEFAULT_VOICE: string = "deda";
-/** Neznámý nebo zrušený hlas znamená výchozí. Klára se dřív jmenovala "klara" a kvízy ji měly uloženou jen jako výchozí. */
+export const DEFAULT_VOICE: string = "jan";
+/** Neznámý nebo zrušený hlas znamená výchozí. Bývalé výchozí hlasy ("klara", "deda") mají nové id, ať je staré kvízy nedrží. */
 export const voiceId = (v: unknown): string => VOICES.find((x) => x.id === v)?.id ?? DEFAULT_VOICE;
 
 export function clipKey(text: string): string {
